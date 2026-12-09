@@ -24,6 +24,11 @@ from gradio_select_tools import (
 if torch.cuda.is_available() and torch.cuda.get_device_capability() >= (12, 0):
     environ.setdefault("SDNQ_USE_TENSORWISE_FP8_MM", "1")
 
+# Skip the Triton matmul kernels SDNQ enables by default since 0.2.2:
+# they autotune for every new matrix shape, which makes the first
+# generations extremely slow.
+environ.setdefault("SDNQ_USE_TRITON_MM", "0")
+
 from sdnq import SDNQConfig  # noqa: F401
 
 from source.py.blocking_task import BlockingTask
