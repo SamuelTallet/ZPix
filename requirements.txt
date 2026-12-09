@@ -1,7 +1,7 @@
 # Below are the common dependencies for the ZPix Gradio app.
 # See start.ps1 and start.sh for platform and accelerator specific dependencies.
 
-wheels/diffusers-0.42.0.dev0-py3-none-any.whl # e04f0c5
+wheels/diffusers-0.44.0.dev0-py3-none-any.whl # 7db8167
 peft==0.21.2
 sdnq==0.2.1
 platformdirs==4.11.3
