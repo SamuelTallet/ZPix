@@ -32,7 +32,7 @@ from source.py.anima_flash import install_anima_flash_attn
 from source.py.blocking_task import BlockingTask
 from source.py.custom_logger import logger
 from source.py.frame_cache import drop_frame_features
-from source.py.ideogram46_text import install_ideogram46_text_rows
+from source.py.ideogram46_text import create_ideogram46_text_rows_pipe
 from source.py.image_model import ImageModel
 from source.py.inpaint_pipes import create_inpaint_pipe
 from source.py.krea2_flash import install_krea2_flash_attn
@@ -447,6 +447,9 @@ class ImagePipeline:
             if model.family == "Krea 2":
                 return create_krea2_img2img_pipe(modular_pipeline)
 
+            if model.family == "Ideogram 4.6":
+                return create_ideogram46_text_rows_pipe(modular_pipeline)
+
             return modular_pipeline
 
         try:
@@ -468,9 +471,6 @@ class ImagePipeline:
         for component in self.instance.components.values():
             if isinstance(component, torch.nn.Module):
                 component.requires_grad_(False)
-
-        if model.family == "Ideogram 4.6":
-            install_ideogram46_text_rows(self.instance)
 
         # On NVIDIA, AMD & Intel ARC GPUs:
         if triton_is_available and (
