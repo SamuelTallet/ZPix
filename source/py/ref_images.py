@@ -28,19 +28,32 @@ def _takes_and_has_one_ref(
     return bool(pipe.supports_strength() and ref_images and ref_images.get("files"))
 
 
-def normalize_ref_image(file: str) -> Image.Image:
+def normalize_ref_image(file: str, width: int, height: int) -> Image.Image:
     """Normalize a reference image file.
+
+    Some pipelines (e.g. Ideogram 4.6) take references up to 16.7MP, which
+    slows down the denoising for detail the output can't show. So the image is
+    downscaled to the output's area at most, and never below 1MP.
 
     Args:
         file: Path to the reference image.
+        width: Output width.
+        height: Output height.
 
     Returns:
         An upright RGB image.
     """
     image = Image.open(file)
     ImageOps.exif_transpose(image, in_place=True)
+    image = to_rgb(image)
 
-    return to_rgb(image)
+    scale = (max(width * height, 1024 * 1024) / (image.width * image.height)) ** 0.5
+
+    if scale < 1:
+        size = (round(image.width * scale), round(image.height * scale))
+        image = image.resize(size, Image.Resampling.LANCZOS)
+
+    return image
 
 
 def show_ref_image_strength(
