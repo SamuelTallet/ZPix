@@ -170,7 +170,7 @@ def generate(
             pipe_kwargs["image"] = ref_images[0]
             pipe_kwargs["strength"] = 1 - ref_image_strength
         else:
-            pipe_kwargs["image"] = ref_images
+            pipe_kwargs[image_pipe.reference_input_name()] = ref_images
 
     if inpaint_source:
         mask = selection_to_mask(lasso, inpaint_source.size)  # ty: ignore

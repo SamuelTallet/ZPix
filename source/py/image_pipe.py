@@ -116,6 +116,13 @@ Named alike by the Diffusers families keeping them. The one returning them
 instead clears them itself once its loop is over.
 """
 
+REFERENCE_INPUT_NAMES = ("image", "reference_images")
+"""Names pipelines take reference images under, the most common first.
+
+Each takes a list of images, shared by every prompt where one per prompt could
+be given too (e.g. Ideogram 4.6's `reference_images`).
+"""
+
 PIXELS_PER_MEGAPIXEL = 1e6
 """Pixels in a megapixel, the unit pictures are sized in here.
 
@@ -2017,6 +2024,29 @@ class ImagePipeline:
 
         blocks = getattr(self.instance, "blocks", None)
         return blocks is not None and "strength" in blocks.input_names
+
+    def reference_input_name(self) -> str:
+        """Name of the call argument taking the reference images.
+
+        Most pipelines take them as `image`, some only under another name
+        (e.g. `reference_images` for Ideogram 4.6). Where `image` is declared,
+        it wins: other names may be intermediates the pipeline fills from it
+        (e.g. MiniMax H3 Image resizes `image` into `reference_images`).
+        """
+        if self.instance is None:
+            return "image"
+
+        blocks = getattr(self.instance, "blocks", None)
+
+        if blocks is not None:
+            declared = blocks.input_names
+        else:
+            declared = signature(type(self.instance).__call__).parameters
+
+        return next(
+            (name for name in REFERENCE_INPUT_NAMES if name in declared),
+            "image",
+        )
 
     def supports_mask_image(self) -> bool:
         """Is there an inpaint pipeline? `False` for families without one, and
