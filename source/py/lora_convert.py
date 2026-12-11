@@ -2,6 +2,7 @@
 
 from torch import Tensor
 
+from source.py.ideogram4_loras import ideogram4_to_diffusers
 from source.py.moss_loras import moss_to_diffusers
 
 # LoRA up matrix suffixes, mapped to their down matrix ones.
@@ -88,6 +89,11 @@ def to_diffusers(state: dict[str, Tensor], family: str) -> dict[str, Tensor]:
     """
     if family == "MOSS-Image":
         return moss_to_diffusers(_fold_alphas(state))
+
+    # Ideogram 4 LoRAs load on Ideogram 4.6 as well.
+    # Diffusers splits the fused qkv and folds the `.alpha` keys itself.
+    if family == "Ideogram 4.6":
+        return ideogram4_to_diffusers(state)
 
     if family not in ("FLUX.2", "Krea 2"):
         return state
