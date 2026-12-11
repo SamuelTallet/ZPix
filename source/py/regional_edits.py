@@ -105,12 +105,16 @@ def get_inpaint_source(
     return to_rgb(ImageOps.exif_transpose(doc.image))
 
 
-def get_inpaint_size(inpaint_source: Image.Image, family: str) -> tuple[int, int]:
+def get_inpaint_size(
+    pipe: ImagePipeline, inpaint_source: Image.Image, family: str
+) -> tuple[int, int]:
     """Get the size the inpaint pipeline of a family generates at, from the
     source image: the one to fit memory to, rather than the source image's.
 
-    Floored to whole latent cells, as pipelines refuse or floor other sizes, and
-    scaled into the pixels the family is bounded by.
+    Floored to whole latent cells, or to the coarser tokens the pipeline reads,
+    as pipelines refuse or floor other sizes, and scaled into the pixels the
+    family is bounded by and the shorter side the pipeline takes (e.g. a High-Res
+    Fix around a small lasso).
     """
     width, height = inpaint_source.size
     pixels = width * height
@@ -121,9 +125,20 @@ def get_inpaint_size(inpaint_source: Image.Image, family: str) -> tuple[int, int
         scale = (bounded_pixels / pixels) ** 0.5
         width, height = width * scale, height * scale
 
+    # Past the maximum pixels if need be, for a very elongated image.
+    min_side = pipe.inpaint_min_side()
+
+    if min(width, height) < min_side:
+        scale = min_side / min(width, height)
+        width, height = width * scale, height * scale
+
+    multiple = max(pipe.inpaint_token_side(), LATENT_CELL)
+    # Rounded up, so flooring never takes a side below the minimum.
+    smallest_side = max(ceil(min_side / multiple), 1) * multiple
+
     return (
-        max(int(width) // LATENT_CELL, 1) * LATENT_CELL,
-        max(int(height) // LATENT_CELL, 1) * LATENT_CELL,
+        max(int(width) // multiple * multiple, smallest_side),
+        max(int(height) // multiple * multiple, smallest_side),
     )
 
 

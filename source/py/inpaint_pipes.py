@@ -15,6 +15,7 @@ from diffusers.pipelines.z_image.pipeline_z_image_inpaint import ZImageInpaintPi
 
 from source.py.anima_inpaint import create_anima_inpaint_pipe
 from source.py.custom_logger import logger
+from source.py.ideogram46_inpaint import create_ideogram46_inpaint_pipe
 from source.py.krea2_inpaint import create_krea2_inpaint_pipe
 from source.py.moss_inpaint import create_moss_inpaint_pipe
 from source.py.qwen21_inpaint import create_qwen21_inpaint_pipe
@@ -27,8 +28,8 @@ INPAINT_PIPELINES: dict[str, tuple[type[DiffusionPipeline], int]] = {
     "FLUX.2": (Flux2KleinInpaintPipeline, 1),
 }
 """Inpaint pipeline of each family whose models support inpainting, except
-Anima, Krea 2, MOSS-Image and Qwen-Image 2.1, which Diffusers ships no inpaint
-pipeline for, and the references it appends to the denoised stream."""
+Anima, Ideogram 4.6, Krea 2, MOSS-Image and Qwen-Image 2.1, which Diffusers ships
+no inpaint pipeline for, and the references it appends to the denoised stream."""
 
 
 def create_inpaint_pipe(
@@ -60,6 +61,10 @@ def create_inpaint_pipe(
     # Appends the source image to the stream, as a condition image.
     if family == "Qwen-Image 2.1":
         return create_qwen21_inpaint_pipe(pipe), 1
+
+    # Appends the source image to the stream, as a reference.
+    if family == "Ideogram 4.6":
+        return create_ideogram46_inpaint_pipe(pipe), 1
 
     if family not in INPAINT_PIPELINES:
         logger.warning(f"Inpainting is not available for {family}.")

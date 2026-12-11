@@ -117,7 +117,7 @@ def generate(
     if inpaint_source:
         pipe = image_pipe.inpaint_instance
         inpaint_references = image_pipe.inpaint_references
-        width, height = get_inpaint_size(inpaint_source, model.family)
+        width, height = get_inpaint_size(image_pipe, inpaint_source, model.family)
         ref_images = []
 
     # Strength-based pipelines (e.g. Anima, Z-Image) condition on a single
@@ -207,7 +207,7 @@ def generate(
         if inpaint_source and high_res_fix_factor:
 
             def denoise(region: Image.Image, region_mask: Image.Image) -> Image.Image:
-                size = get_inpaint_size(region, model.family)
+                size = get_inpaint_size(image_pipe, region, model.family)
                 image_pipe.fit_to_resolution(
                     *size, inpaint_references, input_name="inpaint source"
                 )

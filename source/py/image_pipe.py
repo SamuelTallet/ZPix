@@ -2057,6 +2057,36 @@ class ImagePipeline:
         during a swap."""
         return self.inpaint_instance is not None
 
+    def inpaint_token_side(self) -> int:
+        """Pixels along a side of the coarsest token the inpaint pipeline reads,
+        as far as it says: a VAE cell where it declares no patch, 0 where it
+        declares no VAE scale either.
+
+        The picture's tokens, or a reference's where the pipeline reads the source
+        image as one, in coarser tokens (e.g. Ideogram 4.6's).
+        """
+        pipe = self.inpaint_instance
+        vae_scale_factor = getattr(pipe, "vae_scale_factor", None)
+
+        if not isinstance(vae_scale_factor, int):
+            return 0
+
+        patch_sizes = [
+            patch_size
+            for name in ("patch_size", "reference_patch_size")
+            if isinstance(patch_size := getattr(pipe, name, None), int)
+        ]
+
+        return vae_scale_factor * max(patch_sizes, default=1)
+
+    def inpaint_min_side(self) -> int:
+        """Pixels the inpaint pipeline takes along the shorter side, at least, 0
+        where it doesn't say (e.g. Ideogram 4.6 refuses fewer than 256)."""
+        config = getattr(self.inpaint_instance, "config", None) or {}
+        min_side = config.get("min_image_side", 0)
+
+        return min_side if isinstance(min_side, int) else 0
+
     def requires_mask_image(self) -> bool:
         """Is the loaded pipeline its own inpaint pipeline, so it can't generate
         without a mask (e.g. FLUX.1 Fill)? This returns `False` during a swap."""
