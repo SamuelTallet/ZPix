@@ -64,7 +64,8 @@ class Ideogram46KeepTextRowsStep(ModularPipelineBlocks):
 
 
 def create_ideogram46_text_rows_pipe(pipe: ModularPipeline) -> ModularPipeline:
-    """Create the Ideogram 4.6 pipeline handing its transformer the text rows alone.
+    """Create the Ideogram 4.6 pipeline handing its transformer the text rows alone,
+    without the edit's snapback.
 
     It shares the loaded components, so no weights load twice. Before any
     offloading hook, which then wraps the forward defined here and brings the
@@ -72,6 +73,11 @@ def create_ideogram46_text_rows_pipe(pipe: ModularPipeline) -> ModularPipeline:
     """
     # A copy: the pipeline never hands out its own blocks.
     blocks = pipe.blocks
+
+    # Snapback guesses from a change threshold which pixels an edit left alone,
+    # and only when the first reference is exactly the output's size, rarely the
+    # case here, whereas our lasso says exactly which pixels to keep, every time.
+    blocks.sub_blocks.pop("snapback")
 
     for core in blocks.sub_blocks["denoise"].sub_blocks.values():
         steps = core.sub_blocks
