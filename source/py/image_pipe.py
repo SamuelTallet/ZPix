@@ -499,13 +499,17 @@ class ImagePipeline:
                     self.instance.transformer.reset_attention_backend()
                     logger.warning(f"FlashAttention is not available: {e}")
 
-            # These families mask their attention and the backend refuses any
-            # attn_mask, while the flash_attn package unpads around it.
+            # The stock Cosmos processor reads only the process-wide backend,
+            # which would reach the text conditioner too, whose masked attention
+            # the kernel refuses.
             elif model.family == "Anima":
                 try:
                     install_anima_flash_attn(self.instance)
                 except Exception as e:  # noqa: BLE001
                     logger.warning(f"FlashAttention is not available for Anima: {e}")
+
+            # These families mask their attention and the backend refuses any
+            # attn_mask, while the flash_attn package unpads around it.
             elif model.family == "Ideogram 4.6":
                 try:
                     install_ideogram46_flash_attn(self.instance)
