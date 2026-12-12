@@ -45,7 +45,7 @@ Once automatic setup is done:
 
 ZPix sets up the Python environment and packages for you.
 
-### Twelve models
+### Thirteen models
 
 - SDXL Base 1.0
 - FLUX.1 [dev]
@@ -59,6 +59,7 @@ ZPix sets up the Python environment and packages for you.
 - Qwen-Image 2.1 Turbo
 - Qwen-Image 2.1
 - MOSS-Image SFT Turbo
+- Ideogram 4.6 Dev
 
 ### Lazy download
 
@@ -133,6 +134,7 @@ Base models:
 - [Qwen-Image-2.1-Turbo](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo) by Alibaba
 - [Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) by Alibaba
 - [MOSS-Image-SFT](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT) by OpenMOSS
+- [Ideogram-4.6-dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev) by Ideogram
 
 Adapters:
 - [MOSS-Image-Turbo](https://huggingface.co/Coffmeteor/MOSS-Image-Turbo) by Coffmeteor
@@ -143,6 +145,8 @@ Quantized models:
 - [FLUX.2-klein-4B-SDNQ-4bit-dynamic](https://huggingface.co/Disty0/FLUX.2-klein-4B-SDNQ-4bit-dynamic) by Disty0
 - [FLUX.2-klein-9B-SDNQ-4bit-dynamic-svd-r32](https://huggingface.co/Disty0/FLUX.2-klein-9B-SDNQ-4bit-dynamic-svd-r32) by Disty0
 - [Anima-base-v1.0_sdnq_dynamic_8bit](https://huggingface.co/OzzyGT/Anima-base-v1.0_sdnq_dynamic_8bit) by OzzyGT
+- [ideogram_4_6_dev_sdnq_dynamic_4bit](https://huggingface.co/OzzyGT/ideogram_4_6_dev_sdnq_dynamic_4bit) by OzzyGT
+- [ideogram_4_6_dev_sdnq_dynamic_8bit](https://huggingface.co/OzzyGT/ideogram_4_6_dev_sdnq_dynamic_8bit) by OzzyGT
 
 Python packages:
 - [Torch](https://pytorch.org/)

@@ -128,5 +128,25 @@
             "steps": 16,
             "cfg": 1.0
         }
+    },
+    {
+        "id": "OzzyGT/ideogram_4_6_dev_sdnq_dynamic_4bit",
+        "backup_id": null,
+        "name": "Ideogram 4.6 Dev",
+        "family": "Ideogram 4.6",
+        "default": {
+            "steps": 12,
+            "cfg": 1.0
+        }
+    },
+    {
+        "id": "OzzyGT/ideogram_4_6_dev_sdnq_dynamic_8bit",
+        "backup_id": null,
+        "name": "Ideogram 4.6 Dev HQ",
+        "family": "Ideogram 4.6",
+        "default": {
+            "steps": 12,
+            "cfg": 1.0
+        }
     }
 ]

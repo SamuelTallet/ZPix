@@ -12,7 +12,7 @@ Things you can do:
 
 Yes, using LoRA models:
 
-1. Download a LoRA model from [CivitAI](https://civitai.com/models) for example, or create your own. Ensure this LoRA is based on an image model available in ZPix, for example: `SDXL 1.0`, `Flux.1 D`, `ZImageBase`, `ZImageTurbo`, `Flux.2 Klein 4B`, `Flux.2 Klein 9B`, `Anima`, `Krea 2`, `Qwen 2.1` or `MOSS Image`.
+1. Download a LoRA model from [CivitAI](https://civitai.com/models) for example, or create your own. Ensure this LoRA is based on an image model available in ZPix, for example: `SDXL 1.0`, `Flux.1 D`, `ZImageBase`, `ZImageTurbo`, `Flux.2 Klein 4B`, `Flux.2 Klein 9B`, `Anima`, `Krea 2`, `Qwen 2.1`, `MOSS Image` or `Ideogram 4.0`.
 2. Back to ZPix, click on LoRA button in sidebar.
 3. Select LoRA file (extension is *.safetensors*).
 4. Generate a new image.
@@ -47,6 +47,7 @@ It depends on model used to generate image:
 - `Anima 1.0 Turbo 0.2` and `Anima Base 1.0` prohibit commercial use. See [CircleStone Labs Non-Commercial License](https://huggingface.co/circlestone-labs/Anima/blob/main/LICENSE.md) and [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/).
 - `Krea 2 Turbo` requires a commercial licence once your revenue reaches a certain amount. See [Krea 2 Community License](https://www.krea.ai/krea-2-licensing).
 - `Qwen-Image 2.1 Turbo` and `Qwen-Image 2.1` may apply some commercial restrictions. See [Qwen Research License](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE).
+- `Ideogram 4.6 Dev` requires a commercial licence once your revenue reaches a certain amount. See [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL).
 
 ## Does this application works offline?
 
