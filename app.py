@@ -29,6 +29,9 @@ if torch.cuda.is_available() and torch.cuda.get_device_capability() >= (12, 0):
 # generations extremely slow.
 environ.setdefault("SDNQ_USE_TRITON_MM", "0")
 
+# Also skip the SDNQ OpenVINO matmul kernels as ZPix requires a GPU.
+environ.setdefault("SDNQ_USE_OPENVINO_MM", "0")
+
 from sdnq import SDNQConfig  # noqa: F401
 
 from source.py.blocking_task import BlockingTask
