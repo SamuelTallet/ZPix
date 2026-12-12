@@ -32,6 +32,7 @@ from source.py.anima_flash import install_anima_flash_attn
 from source.py.blocking_task import BlockingTask
 from source.py.custom_logger import logger
 from source.py.frame_cache import drop_frame_features
+from source.py.ideogram46_flash import install_ideogram46_flash_attn
 from source.py.ideogram46_text import create_ideogram46_text_rows_pipe
 from source.py.image_model import ImageModel
 from source.py.inpaint_pipes import create_inpaint_pipe
@@ -505,6 +506,13 @@ class ImagePipeline:
                     install_anima_flash_attn(self.instance)
                 except Exception as e:  # noqa: BLE001
                     logger.warning(f"FlashAttention is not available for Anima: {e}")
+            elif model.family == "Ideogram 4.6":
+                try:
+                    install_ideogram46_flash_attn(self.instance)
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(
+                        f"FlashAttention is not available for Ideogram 4.6: {e}"
+                    )
             elif model.family == "Krea 2":
                 try:
                     install_krea2_flash_attn(self.instance)
