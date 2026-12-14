@@ -6,7 +6,7 @@ the source image noised to the next step's level, as Diffusers does for Z-Image
 and Qwen-Image. The transformer never sees the mask.
 """
 
-from typing import Any
+from typing import Any  # noqa: TID251 (see TODO below)
 
 import torch
 import torch.nn.functional as F
@@ -42,6 +42,7 @@ from diffusers.utils.torch_utils import randn_tensor
 
 # Block states below are typed `Any`: Diffusers sets their attributes at runtime,
 # after the block's inputs and outputs, and types them as `dict`.
+# TODO: type block states without `Any`, e.g. with a Protocol per block.
 
 
 class AnimaInpaintPrepareMaskStep(ModularPipelineBlocks):

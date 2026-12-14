@@ -17,9 +17,3 @@ artifacts = ["/backend/gradio_prompt/templates", "*.pyi"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["/backend/gradio_prompt"]
-
-[tool.ruff]
-extend-exclude = ["*.pyi"]
-
-[tool.ty.src]
-exclude = ["*.pyi"]

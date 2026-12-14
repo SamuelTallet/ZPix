@@ -20,9 +20,3 @@ artifacts = ["/backend/gradio_select_tools/templates", "*.pyi"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["/backend/gradio_select_tools"]
-
-[tool.ruff]
-extend-exclude = ["*.pyi"]
-
-[tool.ty.src]
-exclude = ["*.pyi"]

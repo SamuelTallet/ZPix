@@ -1,1 +1,7 @@
 target-version = "py314"
+
+[lint]
+extend-select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"typing.Any".msg = "Name the type instead."

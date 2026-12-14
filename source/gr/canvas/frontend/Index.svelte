@@ -5,7 +5,8 @@
 		CanvasEvents,
 		CanvasProps,
 		DocData,
-		DocEventData
+		DocEventData,
+		Size
 	} from "./types";
 	import { Block, BlockLabel } from "@gradio/atoms";
 	import { Image as ImageIcon } from "@gradio/icons";
@@ -212,7 +213,7 @@
 	let frame_height = $state(0);
 	const frame_size = $derived([frame_width, frame_height]);
 	/** Natural size of the base layer, once loaded. */
-	let natural: { width: number; height: number } | null = $state(null);
+	let natural = $state<Size | null>(null);
 	/** 0 fits the image to the frame. */
 	let zoom_level = $state(0);
 	/** Image point at the frame center, in fractions of the image size. */

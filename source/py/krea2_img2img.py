@@ -5,7 +5,7 @@ denoising loop from the source image, noised to the level strength spares, as
 Diffusers does for Qwen-Image, whose VAE and latent packing Krea 2 shares.
 """
 
-from typing import Any
+from typing import Any  # noqa: TID251 (see TODO below)
 
 import torch
 from diffusers.image_processor import VaeImageProcessor
@@ -53,6 +53,7 @@ from diffusers.modular_pipelines.qwenimage.encoders import encode_vae_image
 
 # Block states below are typed `Any`: Diffusers sets their attributes at runtime,
 # after the block's inputs and outputs, and types them as `dict`.
+# TODO: type block states without `Any`, e.g. with a Protocol per block.
 
 
 def pack_latents(latents: torch.Tensor, patch_size: int) -> torch.Tensor:

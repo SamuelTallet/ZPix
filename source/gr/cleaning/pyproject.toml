@@ -17,9 +17,3 @@ artifacts = ["/backend/gradio_cleaning/templates", "*.pyi"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["/backend/gradio_cleaning"]
-
-[tool.ruff]
-extend-exclude = ["*.pyi"]
-
-[tool.ty.src]
-exclude = ["*.pyi"]

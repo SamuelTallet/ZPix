@@ -6,7 +6,7 @@ Diffusers does for Qwen-Image, whose VAE and latent packing Krea 2 shares. The
 transformer never sees the mask.
 """
 
-from typing import Any
+from typing import Any  # noqa: TID251 (see TODO below)
 
 import torch
 import torch.nn.functional as F
@@ -52,6 +52,7 @@ from source.py.krea2_img2img import (
 
 # Block states below are typed `Any`: Diffusers sets their attributes at runtime,
 # after the block's inputs and outputs, and types them as `dict`.
+# TODO: type block states without `Any`, e.g. with a Protocol per block.
 
 
 class Krea2InpaintPrepareMaskStep(ModularPipelineBlocks):

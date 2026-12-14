@@ -1,5 +1,9 @@
 <script lang="ts">
-	let { value }: { value: string | null } = $props();
+	interface ExampleProps {
+		value: string | null;
+	}
+
+	let { value }: ExampleProps = $props();
 </script>
 
 <p>{value}</p>

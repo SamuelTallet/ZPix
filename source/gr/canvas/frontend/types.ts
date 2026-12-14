@@ -1,6 +1,12 @@
 import type { FileData } from "@gradio/client";
 import type { ILoadingStatus as LoadingStatus } from "@gradio/statustracker";
 
+/** Size of an image, in pixels. */
+export interface Size {
+	width: number;
+	height: number;
+}
+
 export interface LayerData {
 	object: FileData;
 	imported: boolean;

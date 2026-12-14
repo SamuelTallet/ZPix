@@ -7,7 +7,7 @@ them before scattering them back into the stream.
 """
 
 from functools import wraps
-from typing import Any
+from typing import Any  # noqa: TID251 (see TODO below)
 
 import torch
 from diffusers.models.transformers.transformer_ideogram4_6 import (
@@ -23,6 +23,10 @@ from diffusers.modular_pipelines.modular_pipeline_utils import (
     OutputParam,
 )
 from torch import nn
+
+# The block state below is typed `Any`: Diffusers sets its attributes at runtime,
+# after the block's inputs and outputs, and types it as `dict`.
+# TODO: type block states without `Any`, e.g. with a Protocol per block.
 
 
 class Ideogram46KeepTextRowsStep(ModularPipelineBlocks):

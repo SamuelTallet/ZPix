@@ -14,7 +14,7 @@ where an inpaint knows its region. Pasting the source image back outside the
 lasso restores what lies there, and only that.
 """
 
-from typing import Any
+from typing import Any  # noqa: TID251 (see TODO below)
 
 import torch
 import torch.nn.functional as F
@@ -53,6 +53,7 @@ from source.py.ideogram46_text import Ideogram46KeepTextRowsStep
 
 # Block states below are typed `Any`: Diffusers sets their attributes at runtime,
 # after the block's inputs and outputs, and types them as `dict`.
+# TODO: type block states without `Any`, e.g. with a Protocol per block.
 
 
 def pack_latents(latents: torch.Tensor, patch_size: int) -> torch.Tensor:
