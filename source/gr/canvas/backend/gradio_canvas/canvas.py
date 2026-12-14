@@ -1,22 +1,18 @@
 """Canvas Gradio custom component."""
 
-from __future__ import annotations
-
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from itertools import chain
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Protocol, Self
+from typing import Any, Literal, Protocol, Self
 
 from gradio import processing_utils
+from gradio.blocks import Block
+from gradio.components import Timer
 from gradio.components.base import Component
 from gradio.data_classes import FileData, GradioModel
 from gradio.events import EventData, Events
 from PIL import Image
-
-if TYPE_CHECKING:
-    from gradio.blocks import Block
-    from gradio.components import Timer
 
 
 @dataclass

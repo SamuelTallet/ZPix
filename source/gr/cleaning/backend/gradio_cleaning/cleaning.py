@@ -1,7 +1,5 @@
 """Cleaning Gradio custom component."""
 
-from __future__ import annotations
-
 from typing import Any, Literal
 
 from gradio.components.base import Component

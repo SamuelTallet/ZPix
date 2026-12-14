@@ -1,18 +1,14 @@
 """SelectTool: ancestor of select tool Gradio custom components."""
 
-from __future__ import annotations
-
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal
 
+from gradio.blocks import Block
+from gradio.components import Timer
 from gradio.components.base import Component
 from gradio.data_classes import GradioRootModel
 from gradio.events import Events
 from PIL import Image, ImageChops, ImageDraw
-
-if TYPE_CHECKING:
-    from gradio.blocks import Block
-    from gradio.components import Timer
 
 
 class Selection(GradioRootModel):
