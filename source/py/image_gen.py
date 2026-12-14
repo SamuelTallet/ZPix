@@ -39,7 +39,7 @@ def generate(
     output_dir: Path,
     t: Callable[[str], str],
     model: ImageModel,
-    mm_prompt: dict | None,
+    prompt: str,
     reference_images: dict | None,
     ref_image_strength: float,
     resolution: str,
@@ -60,7 +60,7 @@ def generate(
         output_dir: The folder where generated images are saved.
         t: Translation function.
         model: Loaded image model.
-        mm_prompt: Multimodal dictionary containing possibly a text prompt.
+        prompt: Prompt, possibly empty.
         reference_images: List of reference images.
         ref_image_strength: How much of the reference image to keep.
         resolution: Resolution string (e.g. "1024x1024").
@@ -88,7 +88,7 @@ def generate(
             duration=4,
         )
 
-    prompt: str = (mm_prompt or {}).get("text", "").strip()
+    prompt = prompt.strip()
 
     if model.family == "Anima" and not prompt:
         # Anima models can produce NSFW images even if not asked for.

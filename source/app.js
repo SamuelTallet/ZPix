@@ -4,20 +4,6 @@
 
 // Delegate events to work with Gradio rendering.
 
-document.addEventListener("mouseover", (event) => {
-    if (event.target.closest("#prompt textarea")) {
-        const prompt = document.getElementById("prompt")
-        if (prompt?.title) hidePromptTooltip(prompt)
-    }
-})
-
-document.addEventListener("mouseleave", (event) => {
-    if (event.target.closest?.("#prompt textarea")) {
-        const prompt = document.getElementById("prompt")
-        if (prompt?.dataset.title) restorePromptTooltip(prompt)
-    }
-}, true) // Required because mouseleave doesn't bubble.
-
 // Capture phase to decide before Gradio handles the drop.
 document.addEventListener("drop", uploadDroppedImage, true)
 
@@ -57,31 +43,12 @@ if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
 }
 
 /**
- * Hide the prompt tooltip on its textarea mouseover
- * so tooltip doesn't cause inconvenience to the user.
- * @param {HTMLElement} prompt
- */
-function hidePromptTooltip(prompt) {
-    prompt.dataset.title = prompt.title
-    prompt.title = ""
-}
-
-/**
- * Restore the prompt tooltip on its textarea mouseleave.
- * @param {HTMLElement} prompt
- */
-function restorePromptTooltip(prompt) {
-    prompt.title = prompt.dataset.title
-    delete prompt.dataset.title
-}
-
-/**
- * Upload an image dropped from the canvas, to recover its prompt
- * or to add it as a reference, since Gradio only reads dropped files.
+ * Upload an image dropped from the canvas, to add it as a reference,
+ * since Gradio only reads dropped files.
  * @param {DragEvent} event
  */
 async function uploadDroppedImage(event) {
-    const zone = event.target.closest?.("#prompt, #reference-images")
+    const zone = event.target.closest?.("#reference-images")
     if (!zone) return
 
     // Gradio uploads from this file input, which it removes from a single
@@ -100,7 +67,7 @@ async function uploadDroppedImage(event) {
     // as its URL.
     if (!imageUrl || event.dataTransfer.files.length) return
 
-    event.preventDefault() // Firefox would write the URL in the prompt.
+    event.preventDefault() // Firefox would write the URL in the hidden textarea.
 
     const response = await fetch(imageUrl)
     if (!response.ok) return // Image file was deleted meanwhile.

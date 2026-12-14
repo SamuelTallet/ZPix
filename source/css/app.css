@@ -79,18 +79,6 @@ textarea:focus-visible {
     display: none;
 }
 
-#prompt .upload-button {
-    display: none;
-}
-
-#prompt textarea {
-    @supports (field-sizing: content) {
-        overflow-y: hidden !important;
-        height: auto !important;
-        field-sizing: content;
-    }
-}
-
 #reference-images textarea {
     display: none;
 }

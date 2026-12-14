@@ -11,6 +11,7 @@ import gradio as gr
 import torch
 from gradio_canvas import Canvas
 from gradio_cleaning import Cleaning
+from gradio_prompt import Prompt
 from gradio_select_tools import (
     EllipseSelectTool,
     FreehandLassoTool,
@@ -64,7 +65,6 @@ from source.py.os_abstract import (
     open_with_default_app,
 )
 from source.py.output_dir import change_output_dir, get_output_dir
-from source.py.prompt_extract import extract_update_prompt
 from source.py.ref_images import (
     get_ref_images_file_count,
     get_ref_images_label,
@@ -345,28 +345,12 @@ if __name__ == "__main__":
                 """Trigger words (previous, current)."""
 
                 with gr.Row():
-                    mm_prompt = gr.MultimodalTextbox(
+                    # Recovers the prompt of a dropped image ZPix generated.
+                    prompt = Prompt(
                         label=t("Prompt"),
-                        lines=3,
-                        max_plain_text_length=4096,
                         placeholder=t("Enter your prompt here..."),
-                        html_attributes=gr.InputHTMLAttributes(spellcheck=False),
-                        file_types=["image"],
-                        submit_btn=False,
+                        drop_tooltip=t("Drag an image here to recover its prompt"),
                         elem_id="prompt",
-                    )
-                    gr.HTML(
-                        visible="hidden",
-                        js_on_load=f"""
-                            let zone = document.getElementById("prompt")
-                            zone.title = "{t("Drag an image here to recover its prompt")}"
-                        """,
-                    )
-                    mm_prompt.change(
-                        extract_update_prompt,
-                        inputs=mm_prompt,
-                        outputs=mm_prompt,
-                        show_progress="hidden",
                     )
 
                 # Hidden in place of inpainting settings when a lasso is drawn.
@@ -508,8 +492,8 @@ if __name__ == "__main__":
                         outputs=model_select,
                     ).then(
                         remove_trigger_word,
-                        inputs=[trigger_words, mm_prompt],
-                        outputs=[trigger_words, mm_prompt],
+                        inputs=[trigger_words, prompt],
+                        outputs=[trigger_words, prompt],
                     ).then(
                         lambda: gr.update(visible=False),
                         outputs=lora_row,
@@ -555,8 +539,8 @@ if __name__ == "__main__":
                     outputs=model_select,
                 ).then(
                     update_trigger_word,
-                    inputs=[trigger_words, mm_prompt],
-                    outputs=mm_prompt,
+                    inputs=[trigger_words, prompt],
+                    outputs=prompt,
                 ).then(
                     lambda: gr.update(visible=True),
                     outputs=lora_row,
@@ -590,8 +574,8 @@ if __name__ == "__main__":
                     lambda: unload_lora(image_pipe),
                 ).then(
                     remove_trigger_word,
-                    inputs=[trigger_words, mm_prompt],
-                    outputs=[trigger_words, mm_prompt],
+                    inputs=[trigger_words, prompt],
+                    outputs=[trigger_words, prompt],
                 ).then(
                     lambda: gr.update(interactive=not BlockingTask.is_running),
                     outputs=model_select,
@@ -695,8 +679,8 @@ if __name__ == "__main__":
                     .then(lambda: unload_lora(image_pipe))
                     .then(
                         remove_trigger_word,
-                        inputs=[trigger_words, mm_prompt],
-                        outputs=[trigger_words, mm_prompt],
+                        inputs=[trigger_words, prompt],
+                        outputs=[trigger_words, prompt],
                         show_progress="hidden",
                     )
                     .then(
@@ -785,7 +769,7 @@ if __name__ == "__main__":
                         examples=get_example_prompts(
                             app_dir / "data" / "example_prompts.json"
                         ),
-                        inputs=mm_prompt,
+                        inputs=prompt,
                         label=t("Example Prompts"),
                         elem_id="example-prompts",
                     )
@@ -805,7 +789,7 @@ if __name__ == "__main__":
                 reuse_prompt_btn.click(
                     lambda p: gr.update(value=p),
                     inputs=used_prompt,
-                    outputs=mm_prompt,
+                    outputs=prompt,
                     show_progress="hidden",
                 )
 
@@ -1055,7 +1039,7 @@ if __name__ == "__main__":
             partial(generate, image_pipe, output_dir, t),
             inputs=[
                 model,
-                mm_prompt,
+                prompt,
                 reference_images,
                 ref_image_strength,
                 resolution,
