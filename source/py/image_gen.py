@@ -9,6 +9,7 @@ from shutil import rmtree
 import gradio as gr
 import torch
 from diffusers.modular_pipelines.modular_pipeline import ModularPipeline
+from diffusers.pipelines.pipeline_utils import DiffusionPipeline
 from gradio_canvas import CanvasValue, Doc, Layer
 from gradio_select_tools import selection_to_mask
 from PIL import Image
@@ -21,7 +22,7 @@ from source.py.high_res_fix import (
     high_res_fix_steps,
 )
 from source.py.image_model import ImageModel
-from source.py.image_pipe import ImagePipeline
+from source.py.image_pipe import ImagePipeline, call_pipe
 from source.py.output_image import OutputImage
 from source.py.ref_images import normalize_ref_image
 from source.py.regional_edits import (
@@ -115,7 +116,9 @@ def generate(
     inpaint_references = 0
 
     if inpaint_source:
-        pipe = image_pipe.inpaint_instance
+        # Can't be None: `get_inpaint_source` checked it exists, just above. Only a
+        # model swap running in between could drop it, which doesn't happen in practice.
+        pipe: ModularPipeline | DiffusionPipeline = image_pipe.inpaint_instance  # ty: ignore[invalid-assignment]
         inpaint_references = image_pipe.inpaint_references
         width, height = get_inpaint_size(image_pipe, inpaint_source, model.family)
         ref_images = []
@@ -175,8 +178,8 @@ def generate(
         else:
             pipe_kwargs[image_pipe.reference_input_name()] = ref_images
 
-    if inpaint_source:
-        mask = selection_to_mask(lasso, inpaint_source.size)  # ty: ignore
+    if inpaint_source and lasso:
+        mask = selection_to_mask(lasso, inpaint_source.size)
         pipe_kwargs.update(
             get_inpaint_kwargs(
                 inpaint_source, mask, (width, height), int(inpaint_steps), int(steps)
@@ -189,7 +192,7 @@ def generate(
 
     with BlockingTask.run(t("Please try again shortly, an image is being generated.")):
         try:
-            image = pipe(**pipe_kwargs).images[0]  # ty: ignore
+            image = call_pipe(pipe, pipe_kwargs)
         except UnicodeDecodeError:
             # A corrupted Triton cache can cause an UnicodeDecodeError.
             rmtree(Path.home() / ".triton", ignore_errors=True)
@@ -197,12 +200,12 @@ def generate(
             gr.Warning(t("Cleared Triton cache as it may be corrupted."), duration=6)
 
             gr.Info(t("Regenerating same image..."), duration=8)
-            image = pipe(**pipe_kwargs).images[0]  # ty: ignore
+            image = call_pipe(pipe, pipe_kwargs)
 
         image_pipe.remember_compiled()
 
-        if inpaint_source:
-            image = keep_outside_region(inpaint_source, image, lasso)  # ty: ignore
+        if inpaint_source and lasso:
+            image = keep_outside_region(inpaint_source, image, lasso)
 
         if inpaint_source and high_res_fix_factor:
 
@@ -220,7 +223,7 @@ def generate(
                     region_steps,
                 )
                 region_kwargs["num_inference_steps"] = region_steps
-                region_image = pipe(**pipe_kwargs | region_kwargs).images[0]  # ty: ignore
+                region_image = call_pipe(pipe, pipe_kwargs | region_kwargs)
                 image_pipe.remember_compiled()
 
                 return region_image

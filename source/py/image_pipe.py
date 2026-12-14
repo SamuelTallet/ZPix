@@ -2,7 +2,7 @@
 
 import gc
 import weakref
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from inspect import signature
 from itertools import chain
@@ -24,6 +24,7 @@ from diffusers.modular_pipelines.components_manager import custom_offload_with_h
 from diffusers.modular_pipelines.modular_pipeline import ModularPipeline
 from diffusers.pipelines.pipeline_utils import DiffusionPipeline
 from diffusers.utils.torch_utils import get_device
+from PIL import Image
 from sdnq.common import use_torch_compile as triton_is_available
 from sdnq.loader import apply_sdnq_options_to_model
 from torch._dynamo.utils import counters
@@ -303,6 +304,16 @@ def get_memory_info() -> tuple[int, int] | None:
     device_module = getattr(torch, device.type, torch.cuda)
 
     return device_module.mem_get_info(device.index)
+
+
+def call_pipe(
+    pipe: ModularPipeline | DiffusionPipeline, kwargs: Mapping[str, object]
+) -> Image.Image:
+    """Run a pipeline, and return the image it generates."""
+    # Diffusers types neither call: `DiffusionPipeline` declares no `__call__`,
+    # only its subclasses do, and `ModularPipeline.__call__` takes `state` and
+    # `output` parameters ty can't rule out among the keyword arguments.
+    return pipe(**kwargs).images[0]  # ty: ignore[not-callable, invalid-argument-type]
 
 
 class ImagePipeline:
