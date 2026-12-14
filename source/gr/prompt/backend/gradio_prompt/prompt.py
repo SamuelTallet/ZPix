@@ -1,9 +1,14 @@
 """Prompt Gradio custom component."""
 
-from typing import Any
-
 from gradio.components.base import Component
+from gradio.data_classes import GradioRootModel
 from gradio.events import Events
+
+
+class PromptData(GradioRootModel):
+    """The prompt."""
+
+    root: str
 
 
 class Prompt(Component):
@@ -13,6 +18,8 @@ class Prompt(Component):
     """
 
     EVENTS = [Events.change, Events.input]  # noqa: RUF012 (Gradio API)
+
+    data_model = PromptData
 
     def __init__(
         self,
@@ -38,29 +45,26 @@ class Prompt(Component):
 
         super().__init__(value=value, label=label, elem_id=elem_id, render=render)
 
-    def preprocess(self, payload: str | None) -> str:
+    def preprocess(self, payload: PromptData | None) -> str:
         """
         Parameters:
             payload: the prompt.
         Returns:
             It as a {str}, empty if none.
         """
-        return payload or ""
+        return payload.root if payload else ""
 
-    def postprocess(self, value: str | None) -> str | None:
+    def postprocess(self, value: str | None) -> PromptData | None:
         """
         Parameters:
             value: Expects a prompt as a {str}.
         Returns:
-            It as is.
+            It, to show in the textbox.
         """
-        return value
+        return None if value is None else PromptData(value)
 
-    def api_info(self) -> dict[str, Any]:
-        return {"type": "string"}
-
-    def example_payload(self) -> Any:
+    def example_payload(self) -> str:
         return "A cat sleeping in the sun"
 
-    def example_value(self) -> Any:
+    def example_value(self) -> str:
         return "A cat sleeping in the sun"

@@ -1,7 +1,7 @@
 """SelectTool: ancestor of select tool Gradio custom components."""
 
 from collections.abc import Callable, Sequence
-from typing import Any, ClassVar, Literal
+from typing import ClassVar, Literal
 
 from gradio.blocks import Block
 from gradio.components import Timer
@@ -139,7 +139,7 @@ class SelectTool(Component):
             preserved_by_key=preserved_by_key,
         )
 
-    def get_config(self, cls: type[Block] | None = None) -> dict[str, Any]:
+    def get_config(self, cls: type[Block] | None = None) -> dict[str, object]:
         config = super().get_config(cls)
         config["canvas_id"] = self.canvas_id
         config["mode"] = self.MODE
@@ -174,8 +174,8 @@ class SelectTool(Component):
 
         return Selection(outlines) if outlines else None
 
-    def example_payload(self) -> Any:
+    def example_payload(self) -> list[list[tuple[int, int]]]:
         return [[(64, 320), (192, 64), (320, 320)]]
 
-    def example_value(self) -> Any:
+    def example_value(self) -> list[list[tuple[int, int]]]:
         return [[(64, 320), (192, 64), (320, 320)]]

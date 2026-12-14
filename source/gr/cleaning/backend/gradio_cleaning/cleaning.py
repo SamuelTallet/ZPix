@@ -1,6 +1,6 @@
 """Cleaning Gradio custom component."""
 
-from typing import Any, Literal
+from typing import Literal
 
 from gradio.components.base import Component
 from gradio.data_classes import GradioModel
@@ -90,13 +90,13 @@ class Cleaning(Component):
         """
         return value
 
-    def example_payload(self) -> Any:
+    def example_payload(self) -> dict[str, object]:
         return {
             "items": [{"id": "temp", "label": "Temporary files", "size": 1024}],
             "selected": ["temp"],
         }
 
-    def example_value(self) -> Any:
+    def example_value(self) -> CleaningValue:
         return CleaningValue(
             items=[CleaningItem(id="temp", label="Temporary files", size=1024)],
             selected=[],

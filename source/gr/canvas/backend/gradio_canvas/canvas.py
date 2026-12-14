@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from itertools import chain
 from pathlib import Path
-from typing import Any, Literal, Protocol, Self
+from typing import Literal, Protocol, Self, TypedDict
 
 from gradio import processing_utils
 from gradio.blocks import Block
@@ -153,10 +153,17 @@ class Tool(Protocol):
     canvas_id: int | None
 
 
+class DocEventData(TypedDict):
+    """Data the frontend sends with a document event."""
+
+    index: int
+    path: str
+
+
 class DocEvent(EventData):
     """Data of a document event, e.g. `doc_deleted`."""
 
-    def __init__(self, target: Block | None, data: Any):
+    def __init__(self, target: Block | None, data: DocEventData):
         super().__init__(target, data)
         self.index: int = data["index"]
         """Index of the document, before deletion if deleted."""
@@ -164,10 +171,16 @@ class DocEvent(EventData):
         """Path of the base layer file, in Gradio cache."""
 
 
+class ToolEventData(TypedDict):
+    """Data the frontend sends with the `tool_selected` event: the tool ID."""
+
+    tool: int | None
+
+
 class ToolEvent(EventData):
     """Data of the `tool_selected` event."""
 
-    def __init__(self, target: Block | None, data: Any):
+    def __init__(self, target: Block | None, data: ToolEventData):
         super().__init__(target, data)
         tools = target.tools if isinstance(target, Canvas) else []
         self.tool: Tool | None = next(
@@ -284,7 +297,7 @@ class Canvas(Component):
         for tool in chain(*self.tools):
             tool.canvas_id = self._id
 
-    def get_config(self, cls: type[Block] | None = None) -> dict[str, Any]:
+    def get_config(self, cls: type[Block] | None = None) -> dict[str, object]:
         config = super().get_config(cls)
         # Gradio only passes constructor parameters, and `docs` is the value.
         config["value"] = self.value
@@ -367,8 +380,8 @@ class Canvas(Component):
         caption = image.info.get(self.caption_key)
         return caption if isinstance(caption, str) else None
 
-    def example_payload(self) -> Any:
+    def example_payload(self) -> dict[str, object]:
         return {"docs": [], "index": None}
 
-    def example_value(self) -> Any:
+    def example_value(self) -> CanvasValue:
         return CanvasValue()
