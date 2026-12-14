@@ -1,7 +1,5 @@
 <script lang="ts">
-	interface ExampleProps {
-		value: string | null;
-	}
+	import type { ExampleProps } from "./types";
 
 	let { value }: ExampleProps = $props();
 </script>

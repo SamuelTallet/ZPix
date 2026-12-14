@@ -3,17 +3,7 @@
 	import { Gradio } from "@gradio/utils";
 	import { tick } from "svelte";
 	import { read_prompt } from "./png_text";
-
-	interface PromptProps {
-		value: string | null;
-		placeholder: string | null;
-		drop_tooltip: string | null;
-	}
-
-	interface PromptEvents {
-		change: never;
-		input: never;
-	}
+	import type { PromptEvents, PromptProps } from "./types";
 
 	const props = $props();
 	const gradio = new Gradio<PromptEvents, PromptProps>(props);
