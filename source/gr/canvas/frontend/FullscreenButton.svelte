@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { IconButton } from "@gradio/atoms";
 	import { Maximize, Minimize } from "@gradio/icons";
+	import type { FullscreenButtonProps } from "./types";
 
 	let {
 		fullscreen,
@@ -8,14 +9,7 @@
 		label,
 		exit_label,
 		hovered
-	}: {
-		fullscreen: boolean;
-		onclick: (fullscreen: boolean) => void;
-		label: string;
-		exit_label: string;
-		/** Whether pointer is over the area of the shortcut. */
-		hovered: () => boolean;
-	} = $props();
+	}: FullscreenButtonProps = $props();
 
 	function is_text_field(target: EventTarget | null): boolean {
 		return (

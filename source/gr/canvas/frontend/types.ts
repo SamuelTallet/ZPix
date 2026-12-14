@@ -23,6 +23,22 @@ export interface CanvasData {
 	index: number | null;
 }
 
+/** Ongoing pan: its pointer, and where pointer and zoom center were at start. */
+export interface Pan {
+	id: number;
+	client: [number, number];
+	center: [number, number];
+}
+
+export interface FullscreenButtonProps {
+	fullscreen: boolean;
+	onclick: (fullscreen: boolean) => void;
+	label: string;
+	exit_label: string;
+	/** Whether pointer is over the area of the shortcut. */
+	hovered: () => boolean;
+}
+
 export interface CanvasProps {
 	value: CanvasData | null;
 	tools: number[][];
@@ -40,6 +56,10 @@ export interface DocEventData {
 	path: string;
 }
 
+export interface ToolEventData {
+	tool: number | null;
+}
+
 export interface CanvasEvents {
 	change: never;
 	input: never;
@@ -48,7 +68,7 @@ export interface CanvasEvents {
 	doc_deleted: DocEventData;
 	doc_dropped: DocEventData;
 	thumb_click: DocEventData;
-	tool_selected: { tool: number | null };
+	tool_selected: ToolEventData;
 	empty: never;
 	filled: never;
 	error: string;

@@ -1,5 +1,7 @@
 <script lang="ts">
-	export let value: { items: { label: string }[] } | null;
+	import type { CleaningValue } from "./types";
+
+	export let value: CleaningValue | null;
 	export let type: "gallery" | "table";
 	export let selected = false;
 </script>

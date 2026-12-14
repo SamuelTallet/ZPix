@@ -52,6 +52,18 @@ interface Keys {
 	metaKey: boolean;
 }
 
+/** Selection user cleared, and the resolution of the image it was drawn over. */
+interface Deselection {
+	selection: Selection;
+	size: Size | null;
+}
+
+/** Click while drawing, and where it was in image pixels. */
+interface Click {
+	time: number;
+	at: Point;
+}
+
 /** An outline needs this many vertices to enclose a region. */
 const MIN_POINTS = 3;
 
@@ -216,7 +228,7 @@ export class SelectionOverlay extends HTMLElement {
 	/** Resolution of the image selection was drawn over. */
 	#size: Size | null = null;
 	/** Last selection user cleared, which they may select back, and its resolution. */
-	#deselected: { selection: Selection; size: Size | null } | null = null;
+	#deselected: Deselection | null = null;
 	#draft_el: SVGPolylineElement;
 	#selection_el: SVGPathElement;
 	#ants_el: SVGPathElement;
@@ -276,7 +288,7 @@ export class SelectionOverlay extends HTMLElement {
 	#pointer: Point | null = null;
 	#keys: Keys | null = null;
 	/** Last click while drawing, to tell a double-click. */
-	#last_click: { time: number; at: Point } | null = null;
+	#last_click: Click | null = null;
 	/** Element outside overlay that pointer is over, while user drags image. */
 	#drop_target: Element | null = null;
 	/** Whether drop target accepts displayed image. */

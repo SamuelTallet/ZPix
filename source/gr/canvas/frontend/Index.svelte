@@ -6,6 +6,7 @@
 		CanvasProps,
 		DocData,
 		DocEventData,
+		Pan,
 		Size
 	} from "./types";
 	import { Block, BlockLabel } from "@gradio/atoms";
@@ -364,9 +365,7 @@
 	);
 
 	let space_held = $state(false);
-	/** Ongoing pan: its pointer, and where pointer and zoom center were at start. */
-	let pan: { id: number; client: [number, number]; center: [number, number] } | null =
-		$state(null);
+	let pan = $state<Pan | null>(null);
 	const pan_cursor = $derived(
 		pan ? HAND_GRAB_CURSOR : space_held && zoom_level ? HAND_CURSOR : null
 	);
