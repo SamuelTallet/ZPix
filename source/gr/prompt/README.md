@@ -23,6 +23,7 @@ Events: `change` (whatever changed the prompt), `input` (user typed or dropped a
 Requires Node.js 24.
 
 - `build.ps1 -Target whl -Component prompt` (at project root) builds the wheel ZPix installs from `wheels` directory. Rebuild after any component change.
-- `npm run check --prefix source\gr\prompt\frontend` checks the frontend with svelte-check.
+- `npm run check --prefix source\gr\prompt\frontend` checks the frontend with svelte-check, Oxlint and Oxfmt.
+- `npm run format --prefix source\gr\prompt\frontend` formats it with Oxfmt.
 
 On Gradio update, pin `svelte` in `frontend/package.json` to the version Gradio's frontend uses, then rebuild the wheel.

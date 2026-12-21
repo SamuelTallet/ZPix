@@ -1,14 +1,11 @@
 {
   "name": "gradio_cleaning",
   "version": "1.0.0",
-  "description": "Gradio modal letting user select items to clean",
-  "type": "module",
-  "author": "",
-  "license": "GPL-3.0-or-later",
   "private": false,
-  "scripts": {
-    "check": "svelte-check --tsconfig ./tsconfig.json"
-  },
+  "description": "Gradio modal letting user select items to clean",
+  "license": "GPL-3.0-or-later",
+  "author": "",
+  "type": "module",
   "exports": {
     ".": {
       "gradio": "./Index.svelte",
@@ -22,6 +19,10 @@
     },
     "./package.json": "./package.json"
   },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json && oxlint --deny-warnings && oxfmt --check",
+    "format": "oxfmt"
+  },
   "dependencies": {
     "@gradio/button": "0.8.4",
     "@gradio/checkbox": "0.8.4",
@@ -31,6 +32,8 @@
   "devDependencies": {
     "@gradio/preview": "0.17.1",
     "@sveltejs/ts-content-mapper": "0.2.1",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
     "svelte-check": "4.8.1",
     "typescript": "7.1.2"
   },
