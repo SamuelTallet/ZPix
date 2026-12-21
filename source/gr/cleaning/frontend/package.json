@@ -23,17 +23,17 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@gradio/button": "0.8.1",
-    "@gradio/checkbox": "0.8.1",
-    "@gradio/utils": "0.13.0",
-    "svelte": "5.48.0"
+    "@gradio/button": "0.8.4",
+    "@gradio/checkbox": "0.8.4",
+    "@gradio/utils": "0.15.0",
+    "svelte": "5.56.9"
   },
   "devDependencies": {
-    "@gradio/preview": "0.16.2",
+    "@gradio/preview": "0.17.1",
     "svelte-check": "4.7.8",
     "typescript": "6.0.3"
   },
   "peerDependencies": {
-    "svelte": "5.48.0"
+    "svelte": "5.56.9"
   }
 }
