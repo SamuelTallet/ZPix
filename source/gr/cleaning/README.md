@@ -36,7 +36,7 @@ Each item shows its label and its size, in kilobytes, megabytes, gigabytes or te
 
 Requires Node.js 24.
 
-- `build.ps1 -Target grc` (at project root) builds the wheel ZPix installs from `wheels` directory. Rebuild after any component change.
+- `build.ps1 -Target whl -Component cleaning` (at project root) builds the wheel ZPix installs from `wheels` directory. Rebuild after any component change.
 - `npm run check --prefix source\gr\cleaning\frontend` checks the frontend with svelte-check.
 
 On Gradio update, pin `svelte` in `frontend/package.json` to the version Gradio's frontend uses, then rebuild the wheel.

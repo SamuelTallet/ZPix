@@ -1,12 +1,15 @@
 # ZPix building script for Windows.
 
 param(
-    [ValidateSet("exe", "grc")]
-    [string]$Target
+    [ValidateSet("exe", "whl")]
+    [string]$Target,
+    [string[]]$Component
 )
 # -Target exe only builds the launcher executable,
-# -Target grc only the Gradio custom components.
+# -Target whl only the Gradio custom components, as wheels.
 # Both are built when no target is given.
+# -Component prompt,palette only builds these Gradio custom components,
+# named as their folder in source\gr. All are built when none is given.
 
 $ErrorActionPreference = 'Stop'
 
@@ -45,8 +48,20 @@ function New-GradioComponents {
     & $uv pip install -r requirements-dev.txt
     if ($LASTEXITCODE -ne 0) { exit 1 }
 
-    foreach ($component in Get-ChildItem "source\gr" -Directory) {
-        $componentDir = $component.FullName
+    $directories = Get-ChildItem "source\gr" -Directory
+
+    if ($Component) {
+        $unknown = $Component | Where-Object { $_ -notin $directories.Name }
+        if ($unknown) {
+            Write-Host "Unknown components: $($unknown -join ', ')"
+            exit 1
+        }
+        $directories = $directories | Where-Object { $_.Name -in $Component }
+    }
+
+    # Not $component, which PowerShell takes for $Component.
+    foreach ($directory in $directories) {
+        $componentDir = $directory.FullName
 
         # Gradio requires an editable install to build.
         & $uv pip install -e $componentDir
@@ -77,14 +92,14 @@ function New-GradioComponents {
         }
     }
 
-    Write-Host "All wheels copied to $PSScriptRoot\wheels"
+    Write-Host "Wheels copied to $PSScriptRoot\wheels"
 }
 
 # Paths resolve from this script's directory.
 Push-Location $PSScriptRoot
 
 try {
-    if ($Target -ne "grc") { New-LauncherExecutable }
+    if ($Target -ne "whl") { New-LauncherExecutable }
     if ($Target -ne "exe") { New-GradioComponents }
 } finally {
     Pop-Location

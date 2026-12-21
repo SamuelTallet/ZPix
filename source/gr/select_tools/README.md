@@ -103,7 +103,7 @@ Requires Node.js 24.
 
 All tools share the frontend: Gradio serves the one next to a component module. They only set `MODE`, which tells it how user draws: the rest is in `SelectTool`.
 
-- `build.ps1 -Target grc` (at project root) builds the wheel ZPix installs from `wheels` directory. Rebuild after any component change.
+- `build.ps1 -Target whl -Component select_tools` (at project root) builds the wheel ZPix installs from `wheels` directory. Rebuild after any component change.
 - `npm run check --prefix source\gr\select_tools\frontend` checks the frontend with svelte-check.
 - The hot reload demo runs from project root, in PowerShell:
 
