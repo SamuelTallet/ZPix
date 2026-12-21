@@ -16,7 +16,6 @@ include=(
     "data"
     "metadata"
     "source/css"
-    source/py/*.py
     "source/app.js"
     "translations"
     "wheels"
@@ -26,6 +25,11 @@ include=(
     "requirements.txt"
     "start.sh"
 )
+# Python modules, subpackages included, without their bytecode caches.
+# A read loop rather than globstar or mapfile, absent from macOS's Bash 3.2.
+while IFS= read -r module; do
+    include+=("$module")
+done < <(find source/py -name '*.py')
 
 appName=$(cat metadata/NAME)
 version=$(cat metadata/VERSION)

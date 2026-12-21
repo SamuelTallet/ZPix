@@ -8,7 +8,6 @@ $include = @(
     "metadata",
     "source\css",
     "source\ps",
-    "source\py\*.py",
     "source\app.js",
     "tools\astral\LICENSE.txt",
     "tools\astral\uv.exe",
@@ -22,6 +21,8 @@ $include = @(
     "WebView2Loader.dll",
     "ZPix.exe"
 )
+# Python modules, subpackages included, without their bytecode caches.
+$include += Get-ChildItem source\py -Recurse -Filter *.py | Resolve-Path -Relative
 $appName = Get-Content "metadata\NAME"
 $version = Get-Content "metadata\VERSION"
 $archive = "${appName}_${version}_Windows.zip"
