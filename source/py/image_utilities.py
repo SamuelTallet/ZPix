@@ -1,8 +1,19 @@
 """Image utilities."""
 
-from PIL import Image
+from PIL import ExifTags, Image
 
 from source.py.custom_logger import logger
+
+
+def get_upright_size(image: Image.Image) -> tuple[int, int]:
+    """Get the width and height of an image as displayed, i.e. once its EXIF
+    orientation is applied, without decoding its pixels.
+    """
+    # Orientations from 5 on swap the sides, e.g. a phone photo in portrait.
+    if image.getexif().get(ExifTags.Base.Orientation, 1) >= 5:
+        return image.height, image.width
+
+    return image.size
 
 
 def to_rgb(

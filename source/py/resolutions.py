@@ -1,5 +1,6 @@
 """Resolutions and aspect ratios."""
 
+from math import log
 from re import search
 
 
@@ -97,6 +98,22 @@ def get_aspects_and_resolutions() -> tuple:
         aspect_ratio_choices,
         default_aspect_ratio,
     )
+
+
+def closest_aspect(size: tuple[int, int]) -> str:
+    """Get the aspect ratio offered closest to the one of a size.
+
+    Args:
+        size: Width and height.
+    """
+    width, height = size
+
+    def distance(aspect: str) -> float:
+        aspect_width, aspect_height = map(int, aspect.split(":"))
+        # Logarithm, so that portrait and landscape mirror each other.
+        return abs(log(width / height * aspect_height / aspect_width))
+
+    return min(get_aspects_and_resolutions()[0], key=distance)
 
 
 def smallest_picture_pixels() -> int:

@@ -93,6 +93,7 @@ from source.py.prompt_modes import (
     store_prompt,
 )
 from source.py.ref_images import (
+    fit_aspect_to_first_ref,
     get_ref_images_file_count,
     get_ref_images_label,
     show_ref_image_strength,
@@ -1485,6 +1486,17 @@ if __name__ == "__main__":
             update_resolution_choices,
             inputs=aspect_ratio,
             outputs=resolution,
+            show_progress="hidden",
+        )
+
+        fitted_ref = gr.State(value=None)
+        """Path of the reference image the aspect ratio was last fitted to."""
+
+        # Only sets the aspect ratio, whose change then sets the resolution.
+        reference_images.change(
+            partial(fit_aspect_to_first_ref, t),
+            inputs=[reference_images, fitted_ref, aspect_ratio],
+            outputs=[aspect_ratio, fitted_ref],
             show_progress="hidden",
         )
 

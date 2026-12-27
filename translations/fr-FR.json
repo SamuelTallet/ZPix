@@ -142,6 +142,7 @@
     "LoRA Strength": "Force du LoRA",
     "Unload LoRA": "Décharger le LoRA",
     "Aspect Ratio": "Format",
+    "Aspect ratio adapted to the reference image.": "Format adapté à l'image de référence.",
     "Resolution": "Résolution",
     "Generate Image": "Générer l'image",
     "Seed": "Graine",

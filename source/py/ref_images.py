@@ -4,11 +4,12 @@ from collections.abc import Callable
 from typing import Literal, TypeGuard
 
 import gradio as gr
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from source.py.image_model import ImageModel
 from source.py.image_pipe import ImagePipeline
-from source.py.image_utilities import to_rgb
+from source.py.image_utilities import get_upright_size, to_rgb
+from source.py.resolutions import closest_aspect
 
 
 def has_ref_images(ref_images: dict | None) -> TypeGuard[dict]:
@@ -63,6 +64,40 @@ def normalize_ref_image(file: str, width: int, height: int) -> Image.Image:
         image = image.resize(size, Image.Resampling.LANCZOS)
 
     return image
+
+
+def fit_aspect_to_first_ref(
+    t: Callable[[str], str],
+    ref_images: dict | None,
+    fitted_ref: str | None,
+    aspect_ratio: str,
+) -> tuple[dict, str | None]:
+    """Fit the aspect ratio to the first reference image, once: user can then
+    choose another one, and add or remove other reference images.
+
+    Args:
+        t: Translation function.
+        ref_images: Multimodal dictionary possibly containing files.
+        fitted_ref: Path of the reference image last fitted to, if any.
+        aspect_ratio: Aspect ratio in use.
+
+    Returns:
+        Aspect ratio update, and path of the first reference image, if any.
+    """
+    first_ref = ref_images["files"][0] if has_ref_images(ref_images) else None
+
+    if first_ref and first_ref != fitted_ref:
+        try:
+            with Image.open(first_ref) as image:
+                closest = closest_aspect(get_upright_size(image))
+        except UnidentifiedImageError:  # E.g. an SVG file.
+            closest = aspect_ratio
+
+        if closest != aspect_ratio:
+            gr.Info(t("Aspect ratio adapted to the reference image."), duration=3)
+            return gr.update(value=closest), first_ref
+
+    return gr.skip(), first_ref
 
 
 def show_ref_image_strength(
