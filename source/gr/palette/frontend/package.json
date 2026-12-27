@@ -1,0 +1,46 @@
+{
+  "name": "gradio_palette",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Gradio palette of colors, each edited with a picker",
+  "license": "GPL-3.0-or-later",
+  "author": "",
+  "type": "module",
+  "exports": {
+    ".": {
+      "gradio": "./Index.svelte",
+      "svelte": "./dist/Index.svelte",
+      "types": "./dist/Index.svelte.d.ts"
+    },
+    "./example": {
+      "gradio": "./Example.svelte",
+      "svelte": "./dist/Example.svelte",
+      "types": "./dist/Example.svelte.d.ts"
+    },
+    "./PaletteEditor.svelte": "./PaletteEditor.svelte",
+    "./TrashIcon.svelte": "./TrashIcon.svelte",
+    "./close_picker.ts": "./close_picker.ts",
+    "./color.ts": "./color.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json && oxlint --deny-warnings && oxfmt --check",
+    "format": "oxfmt"
+  },
+  "dependencies": {
+    "@gradio/atoms": "0.26.3",
+    "@gradio/utils": "0.15.0",
+    "svelte": "5.56.9"
+  },
+  "devDependencies": {
+    "@gradio/preview": "0.17.1",
+    "@sveltejs/ts-content-mapper": "0.2.1",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "svelte-check": "4.8.1",
+    "typescript": "7.1.2"
+  },
+  "peerDependencies": {
+    "svelte": "5.56.9"
+  }
+}

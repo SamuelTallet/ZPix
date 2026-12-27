@@ -78,9 +78,9 @@ def create_ideogram46_text_rows_pipe(pipe: ModularPipeline) -> ModularPipeline:
     # A copy: the pipeline never hands out its own blocks.
     blocks = pipe.blocks
 
-    # Snapback guesses from a change threshold which pixels an edit left alone,
-    # and only when the first reference is exactly the output's size, rarely the
-    # case here, whereas our lasso says exactly which pixels to keep, every time.
+    # Snapback guesses from a change threshold which pixels an edit left alone, so
+    # it undoes subtle changes. Our lasso, or the boxes of an instruction, tell
+    # them exactly. Without any, the edit may change the whole image.
     blocks.sub_blocks.pop("snapback")
 
     for core in blocks.sub_blocks["denoise"].sub_blocks.values():

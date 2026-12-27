@@ -74,6 +74,9 @@ function New-GradioComponents {
             Remove-Item "$componentDir\dist" -Recurse -Force
         }
 
+        # Gradio writes a stub whole only if missing: one kept would ship stale code.
+        Get-ChildItem "$componentDir\backend" -Filter "*.pyi" -Recurse | Remove-Item
+
         # Gradio rewrites pyproject.toml on build, breaking it on Windows.
         $pyproject = [IO.File]::ReadAllBytes("$componentDir\pyproject.toml")
         try {

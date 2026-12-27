@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel
 
 
@@ -34,3 +36,9 @@ class ImageModel(BaseModel):
 
     default: Settings
     """Default settings of this model."""
+
+    prompt_schema: Literal["ideogram"] | None = None
+    """
+    Prompt schema this model understands.
+    Example: ideogram
+    """

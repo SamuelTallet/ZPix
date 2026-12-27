@@ -47,9 +47,11 @@
     on_change(value, input) {
       if (same_selection(value, old_value)) return;
 
-      dispatch_presence(old_value, value);
+      const old = old_value;
       old_value = value;
+      // Set before any event: Gradio reads inputs as one is dispatched.
       gradio.props.value = value;
+      dispatch_presence(old, value);
       if (input) gradio.dispatch("input");
       gradio.dispatch("change");
     },

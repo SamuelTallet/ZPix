@@ -1,14 +1,16 @@
-[
-    {
-        "text": "Style: Candid Photography: A natural, unposed photographic style built on available or ambient light captured as it falls rather than controlled or arranged, spontaneous, in-motion framing that favors authentic gesture over composed stillness, a slightly imperfect, unrefined tonal balance that preserves the honesty of the captured moment, subtle grain and soft focus falloff typical of quick, reactive capture rather than deliberate setup, and an intimate, documentary-style authenticity that feels observed rather than performed. Influenced by: street photography tradition, photojournalism practice, documentary candid-capture technique, available-light shooting method.. Subject: a playful young woman with long pink hair in a ponytail and gold eyes, wearing a loose, baggy white shirt slipping off a shoulder, sparkle manicure, smug knowing grin, standing in a low-lit cute bedroom with music CDs, magazines and celebrity posters, mid shot, looking at viewer",
-        "source": "https://lumenastrum.github.io/clio-style-preview/"
-    },
-    {
-        "text": "A modern living room with dark walls, boho-style interior design, decorated in black and orange tones. A large, round, wooden wicker wall art piece hangs on the wall, and natural elements such as plants, woven baskets, and a fabric-covered coffee table are present. A comfortable sofa covered by an orange cushion sits nearby. Greenery is visible outside through the windows. High-resolution photography.",
-        "source": "JDD"
-    },
-    {
-        "text": "masterpiece, best quality, score_9, newest, safe, 1girl, solo, red hair, long hair, messy hair, glowing yellow eyes, futuristic armor, mechanical arms, black jacket, holding glowing sword, dynamic pose, looking at viewer, rooftop, cyberpunk city, night, heavy rain, wet ground, neon lights, city lights reflection, dramatic angle, cinematic lighting, depth of field",
-        "source": "Gemini and I"
-    }
-]
+{
+    "no_schema": [
+        {
+            "text": "Style: Candid Photography: A natural, unposed photographic style built on available or ambient light captured as it falls rather than controlled or arranged, spontaneous, in-motion framing that favors authentic gesture over composed stillness, a slightly imperfect, unrefined tonal balance that preserves the honesty of the captured moment, subtle grain and soft focus falloff typical of quick, reactive capture rather than deliberate setup, and an intimate, documentary-style authenticity that feels observed rather than performed. Influenced by: street photography tradition, photojournalism practice, documentary candid-capture technique, available-light shooting method.. Subject: a playful young woman with long pink hair in a ponytail and gold eyes, wearing a loose, baggy white shirt slipping off a shoulder, sparkle manicure, smug knowing grin, standing in a low-lit cute bedroom with music CDs, magazines and celebrity posters, mid shot, looking at viewer",
+            "source": "https://lumenastrum.github.io/clio-style-preview/"
+        },
+        {
+            "text": "A modern living room with dark walls, boho-style interior design, decorated in black and orange tones. A large, round, wooden wicker wall art piece hangs on the wall, and natural elements such as plants, woven baskets, and a fabric-covered coffee table are present. A comfortable sofa covered by an orange cushion sits nearby. Greenery is visible outside through the windows. High-resolution photography.",
+            "source": "JDD"
+        },
+        {
+            "text": "masterpiece, best quality, score_9, newest, safe, 1girl, solo, red hair, long hair, messy hair, glowing yellow eyes, futuristic armor, mechanical arms, black jacket, holding glowing sword, dynamic pose, looking at viewer, rooftop, cyberpunk city, night, heavy rain, wet ground, neon lights, city lights reflection, dramatic angle, cinematic lighting, depth of field",
+            "source": "Gemini and I"
+        }
+    ]
+}

@@ -15,7 +15,6 @@ export interface LayerData {
 
 export interface DocData {
   layers: LayerData[];
-  caption: string | null;
 }
 
 export interface CanvasData {
@@ -45,10 +44,14 @@ export interface CanvasProps {
   buttons: "fullscreen"[];
   fullscreen_tooltip: string;
   exit_fullscreen_tooltip: string;
+  result_tooltip: string;
+  imported_tooltip: string;
   placeholder: string | null;
   max_zoom_levels: number;
   pan_tooltip: string;
   height: number | string | null;
+  /** Width and height of the blank document. */
+  blank_size: [number, number] | null;
 }
 
 export interface DocEventData {

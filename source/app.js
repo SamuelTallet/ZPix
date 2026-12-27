@@ -14,11 +14,13 @@ document.addEventListener("drop", () => {
 }, true)
 
 // Space would press a focused button or scroll the page: keep it for
-// the prompt. Canvas still gets it to pan (see its window listener).
+// text fields, e.g. the prompt or a dropdown taking a custom value.
+// Canvas still gets it to pan (see its window listener).
 // Keyup too, since some browsers press a button on it.
 for (const type of ["keydown", "keyup"]) {
     document.addEventListener(type, (event) => {
-        if (event.code === "Space" && !event.target.matches?.("#prompt textarea")) {
+        const textField = "textarea, input:not([type]), input[type=text], [contenteditable]"
+        if (event.code === "Space" && !event.target.matches?.(textField)) {
             event.preventDefault()
         }
     })

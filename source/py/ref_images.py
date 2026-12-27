@@ -1,7 +1,7 @@
 """Reference images."""
 
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, TypeGuard
 
 import gradio as gr
 from PIL import Image, ImageOps
@@ -9,6 +9,15 @@ from PIL import Image, ImageOps
 from source.py.image_model import ImageModel
 from source.py.image_pipe import ImagePipeline
 from source.py.image_utilities import to_rgb
+
+
+def has_ref_images(ref_images: dict | None) -> TypeGuard[dict]:
+    """Was a reference image added at least?
+
+    Args:
+        ref_images: Multimodal dictionary possibly containing files.
+    """
+    return bool(ref_images and ref_images.get("files"))
 
 
 def _takes_and_has_one_ref(
@@ -25,7 +34,7 @@ def _takes_and_has_one_ref(
         `True` when a strength-based pipeline is loaded
         and at least one reference image was added.
     """
-    return bool(pipe.supports_strength() and ref_images and ref_images.get("files"))
+    return pipe.supports_strength() and has_ref_images(ref_images)
 
 
 def normalize_ref_image(file: str, width: int, height: int) -> Image.Image:

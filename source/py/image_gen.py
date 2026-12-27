@@ -21,16 +21,20 @@ from source.py.high_res_fix import (
     high_res_fix,
     high_res_fix_steps,
 )
+from source.py.ideogram.prompt.caption import map_description
+from source.py.ideogram.prompt.edit_boxes import get_edit_boxes
 from source.py.image_model import ImageModel
 from source.py.image_pipe import ImagePipeline, call_pipe
 from source.py.output_image import OutputImage
-from source.py.ref_images import normalize_ref_image
+from source.py.ref_images import has_ref_images, normalize_ref_image
 from source.py.regional_edits import (
     get_inpaint_kwargs,
     get_inpaint_size,
     get_inpaint_source,
     get_inpaint_steps,
+    keep_outside_boxes,
     keep_outside_region,
+    suits_output,
 )
 from source.py.resolutions import parse_resolution
 
@@ -50,6 +54,7 @@ def generate(
     cfg: float,
     canvas: CanvasValue,
     lora_name: str | None,
+    trigger_words: list[str | None],
     lasso: list[list[tuple[int, int]]] | None,
     inpaint_steps: int,
     high_res_fix_factor: float,
@@ -71,6 +76,7 @@ def generate(
         cfg: Classifier-free guidance scale.
         canvas: Canvas documents, the generated image is added to.
         lora_name: Name of loaded LoRA (e.g. "Retro_Anime").
+        trigger_words: List of [previous, current] LoRA trigger words.
         lasso: Lasso drawn over displayed document around region to edit, if any.
         inpaint_steps: Steps to regenerate the region to edit with, out of steps.
         high_res_fix_factor: How much to upscale the region to edit, to denoise
@@ -103,7 +109,7 @@ def generate(
 
     ref_images = []
 
-    if reference_images and reference_images.get("files"):
+    if has_ref_images(reference_images):
         ref_images = [
             normalize_ref_image(file, width, height)
             for file in reference_images["files"]
@@ -130,6 +136,29 @@ def generate(
     if uses_strength and len(ref_images) >= 2:
         logger.warning("This pipeline doesn't support multiple ref images.")
         ref_images = ref_images[:1]
+
+    # Boxes the edit stays in, if any. Outside, the first reference image is
+    # restored once generated, as boxes are drawn over it.
+    edit_boxes = []
+
+    if (
+        ref_images
+        and model.prompt_schema == "ideogram"
+        and suits_output(ref_images[0], (width, height))
+    ):
+        # The trigger word is no instruction, though it is where one goes.
+        # The spaces it may have around are gone from a prompt holding it alone.
+        trigger_word = (trigger_words[1] or "").strip()
+        user_prompt = map_description(
+            prompt, lambda d: d.strip().removeprefix(trigger_word).lstrip()
+        )
+        edit_boxes = get_edit_boxes(user_prompt)
+
+    if edit_boxes:
+        # Ideogram redraws the reference image at its own size, floored to whole
+        # tokens, from the top left. So a 1920x1080 one is redrawn as 1920x1056 in a
+        # 1920x1088 output, and wouldn't line up once restored.
+        ref_images[0] = ref_images[0].resize((width, height), Image.Resampling.LANCZOS)
 
     # A reference costs the run only where the denoiser reads it: the pipelines
     # above pour it into the latents it starts from and denoise the picture
@@ -205,7 +234,9 @@ def generate(
         image_pipe.remember_compiled()
 
         if inpaint_source and lasso:
-            image = keep_outside_region(inpaint_source, image, lasso)
+            image = keep_outside_region(inpaint_source, image, lasso, mask)
+        elif edit_boxes:
+            image = keep_outside_boxes(ref_images[0], image, edit_boxes)
 
         if inpaint_source and high_res_fix_factor:
 
@@ -234,7 +265,7 @@ def generate(
     output_image.embed_settings(model, prompt, used_seed, steps, cfg)
     output_image.save()
 
-    # Served from output file, whose prompt is shown as caption.
+    # Opened from output file, for canvas to serve it as is.
     canvas.add(
         Doc([Layer(Image.open(output_image.path), source_file=output_image.path)])
     )

@@ -1,4 +1,5 @@
-"""Regional Edits: regenerate the region of an image drawn with a lasso tool."""
+"""Regional Edits: regenerate the region of an image drawn with a lasso tool, or
+restore a reference image outside the boxes of an edit."""
 
 from math import ceil
 
@@ -7,7 +8,6 @@ import torch
 import torch.nn.functional as F
 from diffusers.image_processor import VaeImageProcessor
 from gradio_canvas import Doc
-from gradio_select_tools import selection_to_mask
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from source.py.image_pipe import ImagePipeline
@@ -33,7 +33,13 @@ FEATHER_RADIUS = 4
 
 DRIFT_MAX = 32 / 255
 """Difference to the source image, in a channel, beyond which a pixel around the
-lasso is regenerated content, rather than drift."""
+region is regenerated content, rather than drift."""
+
+RATIO_TOLERANCE = 0.03
+"""How much the proportions of a reference image may differ from the output's, and how
+much smaller it may be, to be restored outside the boxes of an edit. Sides of the
+resolutions offered are multiples of 32, so 16:9 is 1280x736 rather than 1280x720:
+2.2% off a 16:9 photo."""
 
 
 def get_inpaint_steps(strength: float, steps: int) -> int:
@@ -71,6 +77,12 @@ def sync_inpaint_steps(pipe: ImagePipeline, steps: int) -> dict:
     )
 
 
+def inpaints(pipe: ImagePipeline, *, lasso_drawn: bool) -> bool:
+    """Does generation inpaint, ignoring reference images: is a lasso drawn, and
+    can the loaded model inpaint it?"""
+    return lasso_drawn and pipe.supports_mask_image()
+
+
 def sync_ui_to_inpainting_mode(
     pipe: ImagePipeline, *, lasso_drawn: bool
 ) -> tuple[dict, dict, dict, dict]:
@@ -80,7 +92,7 @@ def sync_ui_to_inpainting_mode(
         Reference images column, inpainting settings row, aspect ratio and
         resolution updates.
     """
-    inpainting_mode = lasso_drawn and pipe.supports_mask_image()
+    inpainting_mode = inpaints(pipe, lasso_drawn=lasso_drawn)
 
     # A row hidden on startup is not mounted by Gradio, hence the "hidden" class.
     return (
@@ -98,7 +110,7 @@ def get_inpaint_source(
 ) -> Image.Image | None:
     """Get the image of the document displayed in canvas, if user drew a region
     to edit there and pipeline can inpaint it."""
-    if not lasso or not pipe.supports_mask_image() or doc is None:
+    if not inpaints(pipe, lasso_drawn=bool(lasso)) or doc is None:
         return None
 
     # Upright, as browser displays it, e.g. a photo dropped onto the canvas.
@@ -173,14 +185,22 @@ def get_inpaint_kwargs(
 def keep_outside_region(
     inpaint_source: Image.Image,
     image: Image.Image,
-    lasso: list[list[tuple[int, int]]],
+    outlines: list[list[tuple[int, int]]],
+    mask: Image.Image,
 ) -> Image.Image:
     """Paste the source image back outside the region regenerated in image.
 
-    The whole image goes through the VAE, so its pixels drift even outside the
-    region: pasted back, they match the source image, edit after edit.
+    The whole image goes through the VAE, and an Ideogram edit redraws all of it, so
+    its pixels drift even outside the region: pasted back, they match the source
+    image, edit after edit.
+
+    Args:
+        inpaint_source: Image to keep outside the region.
+        image: Generated image.
+        outlines: Outlines of the region, e.g. a lasso, in pixels of the source image.
+        mask: Mask of the region, at the size of the source image.
     """
-    # Generated at the size given by get_inpaint_size.
+    # An inpaint is generated at the size given by get_inpaint_size.
     if image.size != inpaint_source.size:
         image = image.resize(inpaint_source.size, Image.Resampling.LANCZOS)
 
@@ -188,14 +208,13 @@ def keep_outside_region(
     if image.mode != inpaint_source.mode:
         image = image.convert(inpaint_source.mode)
 
-    lasso_mask = selection_to_mask(lasso, inpaint_source.size)
-    spill_mask = grow_lasso_mask(lasso, lasso_mask, LATENT_CELL)
-    # Grown past what spilled out of the lasso, so the feather lies where both
+    spill_mask = grow_mask(outlines, mask, LATENT_CELL)
+    # Grown past what spilled out of the region, so the feather lies where both
     # images only differ by drift.
-    region_mask = grow_lasso_mask(lasso, lasso_mask, LATENT_CELL + 2 * FEATHER_RADIUS)
+    region_mask = grow_mask(outlines, mask, LATENT_CELL + 2 * FEATHER_RADIUS)
 
     feathered_mask = region_mask.filter(ImageFilter.GaussianBlur(FEATHER_RADIUS))
-    image = remove_drift(inpaint_source, image, lasso_mask, spill_mask, feathered_mask)
+    image = remove_drift(inpaint_source, image, mask, spill_mask, feathered_mask)
 
     kept_image = inpaint_source.copy()
     kept_image.paste(image, mask=feathered_mask)
@@ -203,15 +222,52 @@ def keep_outside_region(
     return kept_image
 
 
-def grow_lasso_mask(
-    lasso: list[list[tuple[int, int]]], lasso_mask: Image.Image, margin: int
+def suits_output(reference: Image.Image, size: tuple[int, int]) -> bool:
+    """Can a reference image be resized to the output's size, to be restored
+    around the boxes of an edit? Not if it has other proportions, as it would be
+    distorted, or if it is smaller, as it would be blurry."""
+    x_scale = reference.width / size[0]
+    y_scale = reference.height / size[1]
+
+    return (
+        abs(x_scale / y_scale - 1) <= RATIO_TOLERANCE
+        and min(x_scale, y_scale) >= 1 - RATIO_TOLERANCE
+    )
+
+
+def keep_outside_boxes(
+    reference: Image.Image, image: Image.Image, boxes: list[list[int]]
 ) -> Image.Image:
-    """Grow the mask of a lasso by margin pixels, with rounded joints."""
-    grown_mask = lasso_mask.copy()
+    """Paste the reference image back outside the boxes edited in image.
+
+    Args:
+        reference: Reference image the edit was made from, at the size of image.
+        image: Generated image.
+        boxes: Edited boxes, as `[y_min, x_min, y_max, x_max]` from 0 to 1000.
+    """
+    # Not made by `selection_to_mask`, as boxes that overlap would make a hole.
+    mask = Image.new("L", image.size)
+    outlines = []
+
+    for y_min, x_min, y_max, x_max in boxes:
+        # A raw prompt may have them swapped.
+        left, right = sorted(round(x * image.width / 1000) for x in (x_min, x_max))
+        top, bottom = sorted(round(y * image.height / 1000) for y in (y_min, y_max))
+        ImageDraw.Draw(mask).rectangle((left, top, right, bottom), fill=255)
+        outlines.append([(left, top), (right, top), (right, bottom), (left, bottom)])
+
+    return keep_outside_region(reference, image, outlines, mask)
+
+
+def grow_mask(
+    outlines: list[list[tuple[int, int]]], mask: Image.Image, margin: int
+) -> Image.Image:
+    """Grow the mask of outlines by margin pixels, with rounded joints."""
+    grown_mask = mask.copy()
 
     # Goes on to the second vertex, else the first one is the only joint not
     # rounded.
-    for outline in lasso:
+    for outline in outlines:
         ImageDraw.Draw(grown_mask).line(
             [*outline, *outline[:2]],
             fill=255,
@@ -225,14 +281,14 @@ def grow_lasso_mask(
 def remove_drift(
     inpaint_source: Image.Image,
     image: Image.Image,
-    lasso_mask: Image.Image,
+    mask: Image.Image,
     spill_mask: Image.Image,
     region_mask: Image.Image,
 ) -> Image.Image:
-    """Take off image the tone drift it shows around the lasso, over the region.
+    """Take off image the tone drift it shows around the region, over it.
 
     Model can shift the tone of the region it regenerates, e.g. lighten it, and
-    it spills out of the lasso, the more the closer. Measured where the region
+    it spills out of the region, the more the closer. Measured where the region
     spilled, against the source image, it is spread over the region, so no halo
     shows once pasted back.
     """
@@ -244,14 +300,14 @@ def remove_drift(
     source, regenerated = VaeImageProcessor.numpy_to_pt(
         VaeImageProcessor.pil_to_numpy([inpaint_source.crop(box), image.crop(box)])
     )[:, None]
-    in_lasso, in_spill = VaeImageProcessor.numpy_to_pt(
-        VaeImageProcessor.pil_to_numpy([lasso_mask.crop(box), spill_mask.crop(box)])
+    in_region, in_spill = VaeImageProcessor.numpy_to_pt(
+        VaeImageProcessor.pil_to_numpy([mask.crop(box), spill_mask.crop(box)])
     )[:, None]
     drift = regenerated - source
-    # Around the lasso, where both images show the same content.
+    # Around the region, where both images show the same content.
     weights = (
         (in_spill > 0)
-        & (in_lasso == 0)
+        & (in_region == 0)
         & (drift.abs().amax(dim=1, keepdim=True) <= DRIFT_MAX)
     ).float()
 

@@ -10,7 +10,7 @@ license = "GPL-3.0-or-later"
 requires-python = ">=3.14"
 # Required by Gradio to detect a custom component.
 keywords = ["gradio-custom-component"]
-dependencies = ["gradio>=6.0,<7.0"]
+dependencies = ["gradio>=6.0,<7.0", "gradio_canvas"]
 
 [tool.hatch.build]
 artifacts = ["/backend/gradio_prompt/templates", "*.pyi"]

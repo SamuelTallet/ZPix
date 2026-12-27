@@ -11,7 +11,8 @@ import gradio as gr
 import torch
 from gradio_canvas import Canvas
 from gradio_cleaning import Cleaning
-from gradio_prompt import Prompt
+from gradio_palette import Palette
+from gradio_prompt import CompositionEvent, InstructionEvent, Prompt
 from gradio_select_tools import (
     EllipseSelectTool,
     FreehandLassoTool,
@@ -39,7 +40,7 @@ from source.py.blocking_task import BlockingTask
 from source.py.custom_errors import BusyPortError
 from source.py.custom_theme import get_theme
 from source.py.disclaimer import TermsOfUse
-from source.py.ex_prompts import get_example_prompts
+from source.py.ex_prompts import get_example_prompts, show_example_prompts
 from source.py.files_cleaning import (
     clean_selected,
     measure_cleanables,
@@ -47,6 +48,24 @@ from source.py.files_cleaning import (
     validate_cleaning,
 )
 from source.py.high_res_fix import HIGH_RES_FIX_FACTORS
+from source.py.ideogram.prompt.generation import (
+    assemble_prompt,
+    validate_raw_prompt,
+    validate_raw_prompt_kind,
+)
+from source.py.ideogram.prompt.representations import (
+    check_prompt_input,
+    last_accepted_prompt,
+    reuse_prompt,
+    show_prompt_repr,
+    toggle_prompt_repr,
+)
+from source.py.ideogram.prompt.schema import MAX_COLORS
+from source.py.ideogram.prompt.style_fields import (
+    MEDIUMS,
+    show_rand_example,
+    style_from_fields,
+)
 from source.py.image_discard import discard_image
 from source.py.image_gen import generate
 from source.py.image_models import fetch_model, find_model, get_models
@@ -65,6 +84,14 @@ from source.py.os_abstract import (
     open_with_default_app,
 )
 from source.py.output_dir import change_output_dir, get_output_dir
+from source.py.prompt_modes import (
+    EMPTY_PROMPT_STATE,
+    IDEOGRAM_I2I,
+    IDEOGRAM_T2I,
+    PromptState,
+    get_prompt_slot,
+    store_prompt,
+)
 from source.py.ref_images import (
     get_ref_images_file_count,
     get_ref_images_label,
@@ -77,7 +104,7 @@ from source.py.regional_edits import (
     sync_inpaint_steps,
     sync_ui_to_inpainting_mode,
 )
-from source.py.resolutions import get_aspects_and_resolutions
+from source.py.resolutions import get_aspects_and_resolutions, parse_resolution
 from source.py.server_close import close_server
 from source.py.translations import get_translate_func
 from source.py.trigger_word import remove_trigger_word, update_trigger_word
@@ -344,14 +371,382 @@ if __name__ == "__main__":
                 trigger_words = gr.State(value=[None, None])
                 """Trigger words (previous, current)."""
 
+                show_raw_repr = gr.State(value=False)
+                """Does the prompt show its value raw, rather than as fields,
+                when the loaded model has a prompt schema?"""
+
+                already_reported = gr.State(value=[])
+                """Issues of the prompt as a caption, already reported to user."""
+
+                # The text in use is in the prompt: it is stored as user leaves it.
+                # Elements without a bounding box stay unseen in the multi-field
+                # representation, yet are sent with any description.
+                prompt_state = gr.State(value=EMPTY_PROMPT_STATE)
+                """Prompts by schema, then mode, e.g. text-to-image or image-to-image.
+                Those of Ideogram come with the style of its fields and the
+                composition user edits in the Background field and on the canvas,
+                or with the instruction they edit on the canvas too."""
+
+                prompt_slot = gr.State(
+                    value=get_prompt_slot(
+                        image_pipe, initial_model, ref_images=None, lasso=None
+                    )
+                )
+                """Schema and mode of the prompt in use."""
+
+                raw_prompt = gr.State(value=None)
+                """Raw prompt, while a model without its schema is loaded."""
+
+                last_prompt = gr.State(value="")
+                """Last prompt accepted, to put it back if one user drops or pastes
+                over it is refused."""
+
+                # Rendered right of the prompt, which hosts a tool on it.
+                alt = get_key_name("Alt")
+                selection_tooltips = [
+                    t("Shift: add to selection"),
+                    t("{alt}: subtract from selection").format(alt=alt),
+                    t("Shift+{alt}: intersect with selection").format(alt=alt),
+                ]
+                free_lasso = FreehandLassoTool(
+                    enable_tooltip=t("Enable lasso (L)"),
+                    disable_tooltip=t("Disable lasso"),
+                    draw_tooltip=t("Select an area to inpaint"),
+                    clear_tooltip="\n".join(
+                        [*selection_tooltips, t("Click: clear selection")]
+                    ),
+                    interactive=image_pipe.supports_mask_image(),
+                    render=False,
+                )
+                """Region to edit in displayed document."""
+
+                # Select tools share their selection with `free_lasso`, whose value follows it.
+                poly_lasso = PolygonalLassoTool(
+                    enable_tooltip=t("Enable polygonal lasso (L)"),
+                    disable_tooltip=t("Disable polygonal lasso"),
+                    draw_tooltip=t("Click around an area to inpaint"),
+                    clear_tooltip="\n".join(
+                        [
+                            *selection_tooltips,
+                            t("{ctrl}+D: clear selection").format(
+                                ctrl=get_key_name("Ctrl")
+                            ),
+                        ]
+                    ),
+                    interactive=image_pipe.supports_mask_image(),
+                    render=False,
+                )
+                rect_select = RectangleSelectTool(
+                    enable_tooltip=t("Enable rectangular selection (M)"),
+                    disable_tooltip=t("Disable rectangular selection"),
+                    draw_tooltip=t("Select an area to inpaint"),
+                    clear_tooltip="\n".join(
+                        [*selection_tooltips, t("Click: clear selection")]
+                    ),
+                    interactive=image_pipe.supports_mask_image(),
+                    render=False,
+                )
+                ellipse_select = EllipseSelectTool(
+                    enable_tooltip=t("Enable elliptical selection (M)"),
+                    disable_tooltip=t("Disable elliptical selection"),
+                    draw_tooltip=t("Select an area to inpaint"),
+                    clear_tooltip="\n".join(
+                        [*selection_tooltips, t("Click: clear selection")]
+                    ),
+                    interactive=image_pipe.supports_mask_image(),
+                    render=False,
+                )
+                select_tools = [free_lasso, poly_lasso, rect_select, ellipse_select]
+
+                canvas = Canvas(
+                    label=t("Canvas"),
+                    show_label=False,
+                    tools=[
+                        [free_lasso, poly_lasso],
+                        [rect_select, ellipse_select],
+                    ],
+                    result_tooltip=t("See this result"),
+                    imported_tooltip=t("See the imported image"),
+                    placeholder=t("Drop an image or generate one with a prompt"),
+                    fullscreen_tooltip=t("Go fullscreen (F)"),
+                    exit_fullscreen_tooltip=t("Exit fullscreen mode (F)"),
+                    pan_tooltip=t("Space+drag: pan"),
+                    height="86vh",
+                    # Bounding boxes are drawn on it before generation.
+                    blank_size=parse_resolution(default_resolution_choices[0]),
+                    elem_id="canvas",
+                    render=False,
+                )
+                """Generated and dropped images."""
+
                 with gr.Row():
                     # Recovers the prompt of a dropped image ZPix generated.
+                    # With the Ideogram schema, edits the elements of the
+                    # composition on the canvas, with a tool per element type, or
+                    # if there are reference images, the edits to make.
                     prompt = Prompt(
                         label=t("Prompt"),
-                        placeholder=t("Enter your prompt here..."),
+                        placeholder=t("Describe the image..."),
                         drop_tooltip=t("Drag an image here to recover its prompt"),
+                        drop_elem_id="style-fields",
+                        canvas=canvas,
+                        element_tool_labels={
+                            "obj_tool": {
+                                "enable": t("Enable object boxes"),
+                                "disable": t("Disable object boxes"),
+                                "draw": t("Draw a box the size of the object"),
+                            },
+                            "text_tool": {
+                                "enable": t("Enable text boxes"),
+                                "disable": t("Disable text boxes"),
+                                "draw": t("Draw a box the size of the text"),
+                            },
+                            "desc": t("Detailed description..."),
+                            "text": t("Text to render..."),
+                            "add_color": t("Add a color"),
+                            "edit_color": t("Edit or remove this color"),
+                            "pick_color": t("Pick a color from an image"),
+                            "remove_color": t("Remove this color"),
+                            "hex_color": t("Switch to hexadecimal"),
+                            "rgb_color": t("Switch to RGB"),
+                            "rgb_label": t("RGB"),
+                            "red": t("Red"),
+                            "green": t("Green"),
+                            "blue": t("Blue"),
+                            "edit": t("Click to edit"),
+                            "delete": t("Remove this element"),
+                        },
+                        instruction_labels={
+                            "tools": {
+                                "object_add": {
+                                    "enable": t("Add an object"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Draw a box the size of the object"),
+                                },
+                                "object_modify": {
+                                    "enable": t("Modify an object"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Frame the object to modify"),
+                                },
+                                "object_remove": {
+                                    "enable": t("Remove an object"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Frame the object to remove"),
+                                },
+                                "object_move": {
+                                    "enable": t("Move an object"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t(
+                                        "Frame the object and its shadow, then drag it"
+                                    ),
+                                },
+                                "character_add": {
+                                    "enable": t("Add a character"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Draw a box the size of the character"),
+                                },
+                                "character_modify": {
+                                    "enable": t("Modify a character"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Frame the character to modify"),
+                                },
+                                "character_remove": {
+                                    "enable": t("Remove a character"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Frame the character to remove"),
+                                },
+                                "character_move": {
+                                    "enable": t("Move a character"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t(
+                                        "Frame the character and its shadow, then drag it"
+                                    ),
+                                },
+                                "text_add": {
+                                    "enable": t("Add a text"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Draw a box the size of the text"),
+                                },
+                                "text_modify": {
+                                    "enable": t("Modify a text"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Frame the text to modify"),
+                                },
+                                "text_remove": {
+                                    "enable": t("Remove a text"),
+                                    "disable": t("Disable tool"),
+                                    "draw": t("Frame the text to remove"),
+                                },
+                            },
+                            "desc": t("Detailed description..."),
+                            "reference": t("Reference Image"),
+                            "edit": t("Click to edit"),
+                            "delete": t("Remove this request"),
+                        },
                         elem_id="prompt",
                     )
+
+                # Shown when the loaded model has a prompt schema. Fields as the
+                # prompt, each in its block. Take the images dropped for their
+                # prompt too.
+                with gr.Column(
+                    visible=False,
+                    elem_id="style-fields",
+                    elem_classes=["style-fields", "thin-scrollbar"],
+                ) as style_column:
+                    # No spellcheck, as in the prompt.
+                    no_spellcheck = gr.InputHTMLAttributes(spellcheck=False)
+
+                    # Each field in a column, as wide as a field at least: Gradio
+                    # would merge adjacent fields into one block.
+                    with gr.Row(equal_height=True):
+                        with gr.Column(min_width=160):
+                            aesthetics = gr.Textbox(
+                                label=t("Aesthetics"),
+                                html_attributes=no_spellcheck,
+                            )
+                        with gr.Column(min_width=160):
+                            lighting = gr.Textbox(
+                                label=t("Lighting"),
+                                html_attributes=no_spellcheck,
+                            )
+                    with gr.Row(equal_height=True):
+                        with gr.Column(min_width=160):
+                            medium = gr.Dropdown(
+                                label=t("Medium"),
+                                choices=[(t(label), m) for m, label in MEDIUMS.items()],
+                                value="photograph",
+                                # The schema takes any medium: these are examples.
+                                allow_custom_value=True,
+                                elem_id="medium",
+                            )
+                            gr.HTML(
+                                visible="hidden",
+                                elem_classes="hidden",
+                                js_on_load=f"""
+                                    let select = document.getElementById("medium")
+                                    select.title = "{t("Custom values are allowed")}"
+                                """,
+                            )
+                        with gr.Column(scale=4, min_width=160):
+                            photo_or_art = gr.Textbox(
+                                label=t("Photo"),
+                                html_attributes=no_spellcheck,
+                            )
+                    palette = Palette(
+                        label=t("Color palette"),
+                        elem_id="palette",
+                        max_colors=MAX_COLORS,
+                        add_tooltip=t("Add a color"),
+                        edit_tooltip=t("Edit or remove this color"),
+                        pick_tooltip=t("Pick a color from an image"),
+                        remove_tooltip=t("Remove this color"),
+                        hex_tooltip=t("Switch to hexadecimal"),
+                        rgb_tooltip=t("Switch to RGB"),
+                        rgb_label=t("RGB"),
+                        red_tooltip=t("Red"),
+                        green_tooltip=t("Green"),
+                        blue_tooltip=t("Blue"),
+                    )
+                    background = gr.Textbox(
+                        label=t("Background"),
+                        placeholder=t("Describe the background or environment..."),
+                        html_attributes=no_spellcheck,
+                    )
+
+                def store_background(
+                    background: str, prompt_state: PromptState
+                ) -> PromptState:
+                    composition = prompt_state["ideogram"]["t2i"]["composition"]
+
+                    return store_prompt(
+                        prompt_state,
+                        IDEOGRAM_T2I,
+                        {"composition": {**composition, "background": background}},
+                    )
+
+                background.input(
+                    store_background,
+                    inputs=[background, prompt_state],
+                    outputs=prompt_state,
+                    trigger_mode="always_last",
+                    show_progress="hidden",
+                )
+
+                # The prompt sends the composition user edits on the canvas,
+                # whose background the Background field edits.
+                def store_composition(
+                    background: str, prompt_state: PromptState, event: CompositionEvent
+                ) -> PromptState:
+                    return store_prompt(
+                        prompt_state,
+                        IDEOGRAM_T2I,
+                        {
+                            "composition": {
+                                **event.composition,
+                                "background": background,
+                            }
+                        },
+                    )
+
+                prompt.composition_edit(
+                    store_composition,
+                    inputs=[background, prompt_state],
+                    outputs=prompt_state,
+                    trigger_mode="always_last",
+                    show_progress="hidden",
+                )
+
+                def store_instruction(
+                    prompt_state: PromptState, event: InstructionEvent
+                ) -> PromptState:
+                    return store_prompt(
+                        prompt_state,
+                        IDEOGRAM_I2I,
+                        {"edit_instructions": event.instruction},
+                    )
+
+                prompt.instruction_edit(
+                    store_instruction,
+                    inputs=prompt_state,
+                    outputs=prompt_state,
+                    trigger_mode="always_last",
+                    show_progress="hidden",
+                )
+
+                style_fields = [aesthetics, lighting, medium, photo_or_art, palette]
+                """Style fields, in the order `style_from_fields` takes them."""
+
+                def store_style(prompt_state: PromptState, *fields) -> PromptState:
+                    return store_prompt(
+                        prompt_state,
+                        IDEOGRAM_T2I,
+                        {"style": style_from_fields(*fields)},
+                    )
+
+                gr.on(
+                    [field.input for field in style_fields],
+                    store_style,
+                    inputs=[prompt_state, *style_fields],
+                    outputs=prompt_state,
+                    trigger_mode="always_last",
+                    show_progress="hidden",
+                )
+
+                # Fields `_fields_from_caption` fills, but the prompt.
+                caption_field_outputs = [
+                    *style_fields,
+                    background,
+                    prompt_state,
+                ]
+
+                # Placeholders give an example of the medium.
+                medium.change(
+                    lambda m: show_rand_example(m, t),
+                    inputs=medium,
+                    outputs=[aesthetics, lighting, photo_or_art],
+                    show_progress="hidden",
+                )
 
                 # Hidden in place of inpainting settings when a lasso is drawn.
                 with gr.Column(elem_id="ref-images-column") as ref_images_column:
@@ -392,6 +787,102 @@ if __name__ == "__main__":
                     ),
                     inputs=[model, reference_images],
                     outputs=[ref_image_strength_row, reference_images],
+                    show_progress="hidden",
+                )
+
+                # Switch between the multi-field and raw representations of
+                # the prompt, serializing or deserializing the caption.
+                prompt.repr_toggle(
+                    partial(toggle_prompt_repr, t, image_pipe),
+                    inputs=[
+                        model,
+                        show_raw_repr,
+                        prompt,
+                        reference_images,
+                        free_lasso,
+                        prompt_slot,
+                        prompt_state,
+                    ],
+                    outputs=[
+                        show_raw_repr,
+                        prompt,
+                        style_column,
+                        *caption_field_outputs,
+                        prompt_slot,
+                        already_reported,
+                    ],
+                    show_progress="hidden",
+                ).then(
+                    # Medium can't fire its change while hidden with the fields.
+                    lambda m: show_rand_example(m, t),
+                    inputs=medium,
+                    outputs=[aesthetics, lighting, photo_or_art],
+                    show_progress="hidden",
+                )
+
+                prompt.change(
+                    partial(last_accepted_prompt, image_pipe),
+                    inputs=[model, prompt, reference_images, free_lasso],
+                    outputs=last_prompt,
+                    trigger_mode="always_last",
+                    show_progress="hidden",
+                )
+
+                prompt.palette_closed(
+                    lambda: gr.Warning(t("Palette closed automatically."), duration=2),
+                    show_progress="hidden",
+                )
+
+                # Check the caption user types, pastes or drops, and fill the
+                # fields from it in the multi-field representation.
+                prompt.input(
+                    partial(check_prompt_input, t, image_pipe),
+                    inputs=[
+                        model,
+                        show_raw_repr,
+                        prompt,
+                        reference_images,
+                        free_lasso,
+                        prompt_state,
+                        already_reported,
+                        last_prompt,
+                    ],
+                    outputs=[prompt, *caption_field_outputs, already_reported],
+                    trigger_mode="always_last",
+                    show_progress="hidden",
+                )
+
+                # Reference images and inpainting switch to the image-to-image prompt.
+                # If structured, it is an instruction, which inpainting doesn't take:
+                # a region then has a raw prompt of its own.
+                gr.on(
+                    [reference_images.change, free_lasso.drawn, free_lasso.cleared],
+                    partial(show_prompt_repr, t, image_pipe),
+                    inputs=[
+                        model,
+                        show_raw_repr,
+                        prompt,
+                        reference_images,
+                        free_lasso,
+                        prompt_slot,
+                        prompt_state,
+                        raw_prompt,
+                    ],
+                    outputs=[
+                        show_raw_repr,
+                        prompt,
+                        style_column,
+                        prompt_slot,
+                        prompt_state,
+                        raw_prompt,
+                    ],
+                    trigger_mode="always_last",
+                    show_progress="hidden",
+                ).then(
+                    # Medium can't fire its change while hidden with the fields.
+                    lambda m: show_rand_example(m, t),
+                    inputs=medium,
+                    outputs=[aesthetics, lighting, photo_or_art],
                     show_progress="hidden",
                 )
 
@@ -478,7 +969,7 @@ if __name__ == "__main__":
                     # - lock image model dropdown,
                     # - unload LoRA model,
                     # - release image model dropdown, unless it's owned,
-                    # - remove trigger word from prompt,
+                    # - remove trigger word from prompts,
                     # - empty trigger words history,
                     # - make LoRA row invisible,
                     # - forget name of loaded LoRA.
@@ -492,8 +983,8 @@ if __name__ == "__main__":
                         outputs=model_select,
                     ).then(
                         remove_trigger_word,
-                        inputs=[trigger_words, prompt],
-                        outputs=[trigger_words, prompt],
+                        inputs=[trigger_words, prompt, prompt_state, prompt_slot],
+                        outputs=[trigger_words, prompt, prompt_state],
                     ).then(
                         lambda: gr.update(visible=False),
                         outputs=lora_row,
@@ -531,7 +1022,7 @@ if __name__ == "__main__":
 
                 # On LoRA swap success:
                 # - release image model dropdown, unless it's owned,
-                # - update trigger word in prompt,
+                # - update trigger word in prompts,
                 # - make LoRA row visible,
                 # - remember name of loaded LoRA.
                 lora_swapped.success(
@@ -539,8 +1030,8 @@ if __name__ == "__main__":
                     outputs=model_select,
                 ).then(
                     update_trigger_word,
-                    inputs=[trigger_words, prompt],
-                    outputs=prompt,
+                    inputs=[trigger_words, prompt, prompt_state, prompt_slot],
+                    outputs=[prompt, prompt_state],
                 ).then(
                     lambda: gr.update(visible=True),
                     outputs=lora_row,
@@ -565,7 +1056,7 @@ if __name__ == "__main__":
 
                 # On failed LoRA swap:
                 # - unload any LoRA model,
-                # - remove trigger word from prompt,
+                # - remove trigger word from prompts,
                 # - empty trigger words history,
                 # - release image model dropdown, unless it's owned,
                 # - make LoRA row invisible,
@@ -574,8 +1065,8 @@ if __name__ == "__main__":
                     lambda: unload_lora(image_pipe),
                 ).then(
                     remove_trigger_word,
-                    inputs=[trigger_words, prompt],
-                    outputs=[trigger_words, prompt],
+                    inputs=[trigger_words, prompt, prompt_state, prompt_slot],
+                    outputs=[trigger_words, prompt, prompt_state],
                 ).then(
                     lambda: gr.update(interactive=not BlockingTask.is_running),
                     outputs=model_select,
@@ -665,7 +1156,7 @@ if __name__ == "__main__":
                 # If the swap was validated:
                 # - lock model dropdown,
                 # - unload LoRA model,
-                # - remove trigger word from prompt,
+                # - remove trigger word from prompts,
                 # - empty trigger words history,
                 # - make LoRA row invisible,
                 # - forget name of loaded LoRA,
@@ -679,8 +1170,8 @@ if __name__ == "__main__":
                     .then(lambda: unload_lora(image_pipe))
                     .then(
                         remove_trigger_word,
-                        inputs=[trigger_words, prompt],
-                        outputs=[trigger_words, prompt],
+                        inputs=[trigger_words, prompt, prompt_state, prompt_slot],
+                        outputs=[trigger_words, prompt, prompt_state],
                         show_progress="hidden",
                     )
                     .then(
@@ -764,15 +1255,61 @@ if __name__ == "__main__":
                     show_progress="hidden",
                 )
 
+                # On model load success, fit prompt to model.
+                model_load.success(
+                    partial(show_prompt_repr, t, image_pipe),
+                    inputs=[
+                        model,
+                        show_raw_repr,
+                        prompt,
+                        reference_images,
+                        free_lasso,
+                        prompt_slot,
+                        prompt_state,
+                        raw_prompt,
+                    ],
+                    outputs=[
+                        show_raw_repr,
+                        prompt,
+                        style_column,
+                        prompt_slot,
+                        prompt_state,
+                        raw_prompt,
+                    ],
+                    show_progress="hidden",
+                )
+
+                # Hidden until a model with prompt schema loads: draw a new
+                # example each time, showing the range of the fields.
+                model_load.success(
+                    lambda m: show_rand_example(m, t),
+                    inputs=medium,
+                    outputs=[aesthetics, lighting, photo_or_art],
+                    show_progress="hidden",
+                )
+
+                example_prompts = get_example_prompts(
+                    app_dir / "data" / "example_prompts.json"
+                )
+
                 with gr.Column() as examples_column:
-                    gr.Examples(
-                        examples=get_example_prompts(
-                            app_dir / "data" / "example_prompts.json"
-                        ),
+                    # TODO: before adding Ideogram examples, have a click call
+                    # `reuse_prompt`: this one resets the prompt to its initial
+                    # props, and doesn't fill the fields from a caption.
+                    examples = gr.Examples(
+                        examples=example_prompts["no_schema"],
                         inputs=prompt,
                         label=t("Example Prompts"),
                         elem_id="example-prompts",
                     )
+
+                # On model load success, show the example prompts for its schema.
+                model_load.success(
+                    lambda m: show_example_prompts(m, example_prompts),
+                    inputs=model,
+                    outputs=examples.dataset,
+                    show_progress="hidden",
+                )
 
                 reuse_prompt_btn = gr.Button(value=t("Reuse"))
 
@@ -784,84 +1321,28 @@ if __name__ == "__main__":
                         buttons=["copy", reuse_prompt_btn],
                         interactive=False,
                         elem_id="used-prompt",
+                        elem_classes=["thin-scrollbar"],
                     )
 
                 reuse_prompt_btn.click(
-                    lambda p: gr.update(value=p),
-                    inputs=used_prompt,
-                    outputs=prompt,
+                    partial(reuse_prompt, t, image_pipe),
+                    inputs=[
+                        model,
+                        show_raw_repr,
+                        used_prompt,
+                        reference_images,
+                        free_lasso,
+                        prompt_state,
+                    ],
+                    outputs=[prompt, *caption_field_outputs, already_reported],
                     show_progress="hidden",
                 )
 
             with gr.Column(scale=2):
-                alt = get_key_name("Alt")
-                selection_tooltips = [
-                    t("Shift: add to selection"),
-                    t("{alt}: subtract from selection").format(alt=alt),
-                    t("Shift+{alt}: intersect with selection").format(alt=alt),
-                ]
-                free_lasso = FreehandLassoTool(
-                    enable_tooltip=t("Enable lasso (L)"),
-                    disable_tooltip=t("Disable lasso"),
-                    draw_tooltip=t("Select an area to inpaint"),
-                    clear_tooltip="\n".join(
-                        [*selection_tooltips, t("Click: clear selection")]
-                    ),
-                    interactive=image_pipe.supports_mask_image(),
-                )
-                """Region to edit in displayed document."""
-
-                # Select tools share their selection with `free_lasso`, whose value follows it.
-                poly_lasso = PolygonalLassoTool(
-                    enable_tooltip=t("Enable polygonal lasso (L)"),
-                    disable_tooltip=t("Disable polygonal lasso"),
-                    draw_tooltip=t("Click around an area to inpaint"),
-                    clear_tooltip="\n".join(
-                        [
-                            *selection_tooltips,
-                            t("{ctrl}+D: clear selection").format(
-                                ctrl=get_key_name("Ctrl")
-                            ),
-                        ]
-                    ),
-                    interactive=image_pipe.supports_mask_image(),
-                )
-                rect_select = RectangleSelectTool(
-                    enable_tooltip=t("Enable rectangular selection (M)"),
-                    disable_tooltip=t("Disable rectangular selection"),
-                    draw_tooltip=t("Select an area to inpaint"),
-                    clear_tooltip="\n".join(
-                        [*selection_tooltips, t("Click: clear selection")]
-                    ),
-                    interactive=image_pipe.supports_mask_image(),
-                )
-                ellipse_select = EllipseSelectTool(
-                    enable_tooltip=t("Enable elliptical selection (M)"),
-                    disable_tooltip=t("Disable elliptical selection"),
-                    draw_tooltip=t("Select an area to inpaint"),
-                    clear_tooltip="\n".join(
-                        [*selection_tooltips, t("Click: clear selection")]
-                    ),
-                    interactive=image_pipe.supports_mask_image(),
-                )
-                select_tools = [free_lasso, poly_lasso, rect_select, ellipse_select]
-
-                canvas = Canvas(
-                    label=t("Canvas"),
-                    show_label=False,
-                    tools=[
-                        [free_lasso, poly_lasso],
-                        [rect_select, ellipse_select],
-                    ],
-                    caption_key="prompt",
-                    placeholder=t("Drop an image or generate one with a prompt"),
-                    fullscreen_tooltip=t("Go fullscreen (F)"),
-                    exit_fullscreen_tooltip=t("Exit fullscreen mode (F)"),
-                    pan_tooltip=t("Space+drag: pan"),
-                    height="86vh",
-                    elem_id="canvas",
-                )
-                """Generated and dropped images."""
+                # Created before the prompt, which hosts a tool on it.
+                for tool in select_tools:
+                    tool.render()
+                canvas.render()
 
                 # Show inpainting settings in place of reference images, and
                 # hide aspect ratio and resolution, while model inpaints a
@@ -1007,17 +1488,58 @@ if __name__ == "__main__":
             show_progress="hidden",
         )
 
-        def validate_generation():
+        # Blank document of the canvas as the image to generate.
+        resolution.change(
+            lambda r: gr.update(blank_size=parse_resolution(r)),
+            inputs=resolution,
+            outputs=canvas,
+            show_progress="hidden",
+        )
+
+        def validate_generation(
+            image_model, show_raw_repr, prompt_value, ref_images, lasso
+        ):
             """Validate that generation can start, blocking otherwise.
 
             Raises:
-                gr.Error: If a blocking task (e.g. a model load) is running.
+                gr.Error: If a blocking task (e.g. a model load) is running,
+                    or if the raw prompt is a broken caption, or one of the
+                    wrong kind.
             """
             if BlockingTask.is_running:
                 raise gr.Error(str(BlockingTask.message), duration=6)
 
-        # On "Generate Image" button click:
-        generation_validated = generate_btn.click(validate_generation)
+            validate_raw_prompt(image_model, show_raw_repr, prompt_value, t)
+            validate_raw_prompt_kind(
+                t,
+                image_pipe,
+                image_model,
+                show_raw_repr,
+                prompt_value,
+                ref_images,
+                lasso,
+            )
+
+        sent_prompt = gr.State(value="")
+        """Prompt sent to the model, as `assemble_prompt` assembles it."""
+
+        # On "Generate Image" button click: validate generation, then assemble
+        # prompt before UI is locked, so that a failure doesn't leave it locked.
+        generation_validated = generate_btn.click(
+            validate_generation,
+            inputs=[model, show_raw_repr, prompt, reference_images, free_lasso],
+        ).success(
+            partial(assemble_prompt, t, image_pipe),
+            inputs=[
+                model,
+                show_raw_repr,
+                prompt,
+                reference_images,
+                free_lasso,
+                prompt_state,
+            ],
+            outputs=sent_prompt,
+        )
 
         # If generation was validated:
         # - lock model dropdown,
@@ -1039,7 +1561,7 @@ if __name__ == "__main__":
             partial(generate, image_pipe, output_dir, t),
             inputs=[
                 model,
-                prompt,
+                sent_prompt,
                 reference_images,
                 ref_image_strength,
                 resolution,
@@ -1049,6 +1571,7 @@ if __name__ == "__main__":
                 cfg,
                 canvas,
                 lora_name,
+                trigger_words,
                 free_lasso,
                 inpaint_steps,
                 high_res_fix_factor,

@@ -15,7 +15,7 @@
   import { Gradio } from "@gradio/utils";
   import { onMount, tick, untrack } from "svelte";
   import FullscreenButton from "./FullscreenButton.svelte";
-  import { CanvasHost, HOST_EVENT, REQUEST_EVENT, type HostRequest } from "./host";
+  import { CanvasHost, HOST_EVENT, REQUEST_EVENT, type HostRequest, type View } from "./host";
   import PhotosIcon from "./PhotosIcon.svelte";
 
   /** Dropped images being uploaded, if any. */
@@ -146,6 +146,7 @@
 
   function on_thumb_click(index: number): void {
     gradio.dispatch("thumb_click", doc_event(index));
+    host.dispatchEvent(new Event("thumb-click"));
     select(index);
   }
 
@@ -215,6 +216,15 @@
   const frame_size = $derived([frame_width, frame_height]);
   /** Natural size of the base layer, once loaded. */
   let natural = $state<Size | null>(null);
+  /** Whether the active tool edits a blank document. */
+  let blank_tool = $state(false);
+  /** Blank document, the displayed image fitted in it, while the active tool edits one. */
+  const blank: Size | null = $derived.by(() => {
+    const size = gradio.props.blank_size;
+    return blank_tool && size ? { width: size[0], height: size[1] } : null;
+  });
+  /** Size of the content shown: of the blank document, else of the image. */
+  const content_size = $derived(blank ?? natural);
   /** 0 fits the image to the frame. */
   let zoom_level = $state(0);
   /** Image point at the frame center, in fractions of the image size. */
@@ -227,11 +237,11 @@
     const scale = ZOOM_STEP ** level;
     const width = frame_width * scale;
     const height = frame_height * scale;
-    if (!natural) return [width, height];
+    if (!content_size) return [width, height];
 
     // As `object-fit: contain` does.
-    const fit = Math.min(width / natural.width, height / natural.height);
-    return [natural.width * fit, natural.height * fit];
+    const fit = Math.min(width / content_size.width, height / content_size.height);
+    return [content_size.width * fit, content_size.height * fit];
   }
 
   /**
@@ -259,7 +269,7 @@
    * Null until image size is known: the element then fills the frame.
    */
   const doc_rect = $derived.by(() => {
-    if (!natural) return null;
+    if (!content_size) return null;
 
     const content = zoomed_content(zoom_level);
     const [left, top] = [0, 1].map((axis) =>
@@ -269,25 +279,62 @@
     return { left, top, width: content[0], height: content[1] };
   });
 
+  /** Part of the document element the frame shows. */
+  const view: View = $derived.by(() => {
+    if (!doc_rect?.width) return [0, 0, 1, 1];
+
+    const { left, top, width, height } = doc_rect;
+    return [
+      Math.max(0, -top / height),
+      Math.max(0, -left / width),
+      Math.min(1, (frame_height - top) / height),
+      Math.min(1, (frame_width - left) / width),
+    ];
+  });
+
   /**
    * Whether image pixels show unsmoothed: only once zoomed in, and larger
    * than device pixels, else they'd alias. Fitted, an upscaled image stays smooth.
    */
-  const pixelated = $derived(
-    zoom_level > 0 &&
-      !!natural &&
-      zoomed_content(zoom_level)[0] * devicePixelRatio >= natural.width,
-  );
+  const pixelated = $derived.by(() => {
+    if (!zoom_level || !natural) return false;
 
-  // Once canvas is empty, the next document shows fitted.
-  $effect(() => {
-    if (!doc) zoom_level = 0;
+    // The image may not fill a blank document.
+    const [width, height] = zoomed_content(zoom_level);
+    return Math.min(width / natural.width, height / natural.height) * devicePixelRatio >= 1;
   });
+
+  /** Whether there is nothing to show, not even a blank document. */
+  const empty = $derived(!doc && !blank);
+
+  // User controls zoom: it stays whatever shows next, until canvas is empty.
+  $effect(() => {
+    if (empty) zoom_level = 0;
+  });
+
+  /** Show or leave the blank document, keeping the image point at the frame center. */
+  function set_blank_tool(value: boolean): void {
+    if (value === blank_tool) return;
+
+    const size = gradio.props.blank_size;
+    blank_tool = value;
+    if (!doc || !natural || !size) return;
+
+    // Share of the blank document the image takes along each axis, fitted in it.
+    const ratios = [size[0] / natural.width, size[1] / natural.height];
+    const shares = ratios.map((ratio) => Math.min(...ratios) / ratio);
+
+    // Not bounded, for the way back to give the same center: `content_start` bounds it.
+    zoom_center = zoom_center.map((center, axis) => {
+      const offset = center - 0.5;
+      return 0.5 + (value ? offset * shares[axis] : offset / shares[axis]);
+    }) as [number, number];
+  }
 
   /** Wheel over the document zooms it, keeping the point under pointer in place. */
   function on_frame_wheel(event: WheelEvent): void {
     const max = gradio.props.max_zoom_levels ?? 0;
-    if (!doc || max <= 0 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    if (empty || max <= 0 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
     event.preventDefault();
 
     const level = Math.min(max, Math.max(0, zoom_level - zoom_notch(event)));
@@ -518,19 +565,28 @@
       .filter((object) => object !== null)
       .map((object): DocData => ({
         layers: [{ object, imported: true, source_file: null }],
-        caption: null,
       }));
     if (!added.length) return;
 
     const first = value.docs.length;
     set_value([...value.docs, ...added], first + added.length - 1);
+    // The active tool would hide them.
+    if (host.covered) host.tool = null;
 
     added.forEach((_doc, i) => gradio.dispatch("doc_dropped", doc_event(first + i)));
     gradio.dispatch("input");
   }
 
+  let host: CanvasHost;
+  /** Whether the active tool covers the displayed document. */
+  let covered = $state(false);
+
+  function thumb_title({ layers }: DocData): string {
+    return layers[0].imported ? gradio.props.imported_tooltip : gradio.props.result_tooltip;
+  }
+
   onMount(() => {
-    const host = new CanvasHost(
+    host = new CanvasHost(
       gradio.shared.id,
       doc_el,
       frame,
@@ -543,6 +599,8 @@
     host.addEventListener("tool-change", () =>
       gradio.dispatch("tool_selected", { tool: host.tool }),
     );
+    host.addEventListener("blank-change", () => set_blank_tool(host.blank));
+    host.addEventListener("covered-change", () => (covered = host.covered));
 
     const on_request = (event: Event): void => {
       const request = (event as CustomEvent<HostRequest>).detail;
@@ -553,6 +611,11 @@
     window.dispatchEvent(new CustomEvent(HOST_EVENT, { detail: host }));
 
     return () => window.removeEventListener(REQUEST_EVENT, on_request);
+  });
+
+  // After mount, which makes the host.
+  $effect(() => {
+    host.view = view;
   });
 </script>
 
@@ -604,7 +667,7 @@
     <!-- Inset on both sides, to keep the image centered and clear of buttons. -->
     <div
       class="frame"
-      class:hidden={!doc}
+      class:hidden={empty}
       style:margin-inline={
         buttons_width ? `calc(${buttons_width}px + var(--spacing-lg))` : undefined
       }
@@ -620,6 +683,7 @@
       <!-- Resized rather than scaled by zoom, for tool overlays to follow. -->
       <div
         class="doc"
+        class:blank={!!blank}
         class:pixelated
         class:panning={!!pan_cursor}
         style:cursor={pan_cursor}
@@ -629,8 +693,11 @@
         style:height={doc_rect && `${doc_rect.height}px`}
         bind:this={doc_el}
       >
+        <!-- Kept for the host, but hidden in a blank document without image:
+				     else Chromium shows it broken. -->
         <img
           class="layer"
+          hidden={!doc}
           bind:this={image}
           src={doc?.layers[0].object.url}
           alt=""
@@ -648,7 +715,7 @@
       {/if}
     </div>
 
-    {#if !doc}
+    {#if empty}
       <div class="placeholder">
         <div class="placeholder-art" aria-hidden="true">
           <PhotosIcon />
@@ -673,6 +740,7 @@
           class="thumbs"
           class:fade-start={thumbs_before}
           class:fade-end={thumbs_after}
+          class:covered
           role="listbox"
           aria-orientation="horizontal"
           tabindex="-1"
@@ -685,7 +753,7 @@
               class="thumb"
               role="option"
               aria-selected={i === value.index}
-              title={thumb_doc.caption ?? undefined}
+              title={thumb_title(thumb_doc)}
               onclick={() => on_thumb_click(i)}
             >
               {#each thumb_doc.layers as layer}
@@ -764,6 +832,12 @@
   .doc {
     position: absolute;
     inset: 0;
+  }
+
+  /* Checkerboard, as a transparent image, around any image it fits. */
+  .doc.blank {
+    background: repeating-conic-gradient(var(--border-color-primary) 0 25%, transparent 0 50%) 0 0 /
+      16px 16px;
   }
 
   .doc.pixelated .layer {
@@ -927,6 +1001,11 @@
     outline: 2px solid var(--body-text-color);
   }
 
+  /* Faint, as the document doesn't show. */
+  .thumbs.covered .thumb[aria-selected="true"] {
+    outline-color: color-mix(in srgb, var(--body-text-color) 40%, transparent);
+  }
+
   /* In the top left corner, away from the window Close button users could
 	   hit instead, e.g. in ZPix on Windows. Styled as IconButtonWrapper in a
 	   top panel, mirrored. */
@@ -947,7 +1026,8 @@
     padding: var(--spacing-sm);
   }
 
-  .buttons:not(:has(.group:not(:empty))) {
+  /* A group shows while it holds a button not hidden, e.g. of a tool. */
+  .buttons:not(:has(.group > :global(:not([hidden])))) {
     display: none;
   }
 
@@ -963,7 +1043,7 @@
   }
 
   /* Separator between groups, as between buttons in IconButtonWrapper. */
-  .group:not(:empty) ~ .group:not(:empty)::before {
+  .group:has(> :global(:not([hidden]))) ~ .group:has(> :global(:not([hidden])))::before {
     content: "";
     align-self: center;
     width: 60%;
@@ -984,6 +1064,12 @@
     height: 18px;
   }
 
+  /* Same stroke for all icons, whatever their own: thinner than the 2 of most,
+	   too thick on the small shapes of some. */
+  .group :global(.icon-button svg) {
+    stroke-width: 1.75;
+  }
+
   /* Active tool, unlike hovered: accent toned down by the panel. */
   .toolbar :global(.icon-button[aria-pressed="true"]) {
     background-color: color-mix(in srgb, var(--color-accent) 90%, var(--block-background-fill));
@@ -994,7 +1080,7 @@
     color: white;
   }
 
-  .toolbar:empty {
+  .toolbar:not(:has(> :global(:not([hidden])))) {
     display: none;
   }
 </style>

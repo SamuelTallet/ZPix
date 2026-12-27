@@ -15,9 +15,20 @@ export interface HostRequest {
   resolve: (host: CanvasHost) => void;
 }
 
-/** Emits "tool-change" as user selects a tool. */
+/** Part of an element in view: its top, left, bottom and right, in fractions of the element size. */
+export type View = readonly [number, number, number, number];
+
+/**
+ * Emits "tool-change" as user selects a tool, "blank-change" as `blank` may
+ * change, "thumb-click" as user clicks a thumbnail, even the one of the displayed
+ * document, "covered-change" as `covered` changes, and "view-change" as `view` does.
+ */
 export class CanvasHost extends EventTarget {
   #tool: number | null;
+  /** Tools editing a blank document, the displayed image fitted in it. */
+  #blank_tools = new Set<number>();
+  #covered = false;
+  #view: View = [0, 0, 1, 1];
 
   constructor(
     /** Canvas ID. */
@@ -54,6 +65,34 @@ export class CanvasHost extends EventTarget {
     this.#tool = id;
     this.#mark_tools();
     this.dispatchEvent(new Event("tool-change"));
+    this.dispatchEvent(new Event("blank-change"));
+  }
+
+  /** Whether the active tool edits a blank document, the displayed image fitted in it. */
+  get blank(): boolean {
+    return this.#tool !== null && this.#blank_tools.has(this.#tool);
+  }
+
+  /** Whether the active tool covers the displayed document, e.g. with another image. */
+  get covered(): boolean {
+    return this.#covered;
+  }
+
+  set covered(covered: boolean) {
+    if (covered === this.#covered) return;
+
+    this.#covered = covered;
+    this.dispatchEvent(new Event("covered-change"));
+  }
+
+  /** Part of `doc_el` that `frame` shows, once zoomed: overlays keep their controls in it. */
+  get view(): View {
+    return this.#view;
+  }
+
+  set view(view: View) {
+    this.#view = view;
+    this.dispatchEvent(new Event("view-change"));
   }
 
   /** Press the button of the active tool, release the others. */
@@ -68,8 +107,17 @@ export class CanvasHost extends EventTarget {
     }
   }
 
-  /** Add the button of a tool to the toolbar of its group, in tools order. */
-  add_tool(id: number, button: HTMLElement): void {
+  /**
+   * Add the button of a tool to the toolbar of its group, in tools order.
+   * A `blank` tool edits a blank document, the displayed image fitted in it, e.g. to
+   * lay out the image to generate.
+   */
+  add_tool(id: number, button: HTMLElement, blank = false): void {
+    if (blank) {
+      this.#blank_tools.add(id);
+      this.dispatchEvent(new Event("blank-change"));
+    }
+
     const group = this.tool_groups.findIndex((ids) => ids.includes(id));
     const toolbar = this.toolbars[group];
     if (!toolbar) return;

@@ -12,6 +12,12 @@
     display: none;
 }
 
+/* Hidden HTML (a script to run) with its block: padded, else taller than
+   nothing, and a gap apart in a column, e.g. stretching an equal-height row. */
+.block:has(> .html-container > .hidden) {
+    display: none;
+}
+
 #tou-row {
     position: fixed;
     inset: 0;
@@ -29,6 +35,38 @@
     margin-left: .5em;
 }
 
+/* Fields as the prompt: text right on the block, no input box. Not in the
+   color picker of the palette, whose fields need theirs to be told apart. */
+.style-fields .block:not(#palette) {
+    --input-background-fill: transparent;
+    --input-background-fill-focus: transparent;
+    --input-border-width: 0px;
+    --input-shadow: none;
+    --input-shadow-focus: none;
+    --input-padding: var(--spacing-sm) 0;
+    --checkbox-label-padding: 0;
+}
+
+.thin-scrollbar textarea {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color-primary) transparent;
+}
+
+/* Grow with text, as the prompt, over the height Gradio computes: too tall
+   at times, e.g. after a placeholder change. */
+.style-fields textarea {
+    @supports (field-sizing: content) {
+        overflow-y: hidden !important;
+        height: auto !important;
+        field-sizing: content;
+    }
+}
+
+/* The dropdown input has its own margin: aligned with the text of others. */
+.style-fields .secondary-wrap input {
+    margin-inline: 0;
+}
+
 /*
  * Gradio CSS classes and variables are subject to
  * change in future versions; but since we pinned
@@ -40,7 +78,8 @@
 }
 
 input:focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+[contenteditable]:focus-visible {
     outline: none !important;
 }
 
@@ -118,6 +157,7 @@ textarea:focus-visible {
     overflow: hidden;
 }
 
+#prompt .icon-button-wrapper,
 #used-prompt .icon-button-wrapper {
     padding: 4px;
 }
@@ -147,8 +187,6 @@ textarea:focus-visible {
     background: transparent;
     padding: .7em 0 0;
     mask-image: linear-gradient(to bottom, white 70%, transparent);
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-color-primary) transparent;
 }
 
 #discard-image-btn {

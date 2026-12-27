@@ -137,7 +137,8 @@
         "default": {
             "steps": 12,
             "cfg": 1.0
-        }
+        },
+        "prompt_schema": "ideogram"
     },
     {
         "id": "OzzyGT/ideogram_4_6_dev_sdnq_dynamic_8bit",
@@ -147,6 +148,7 @@
         "default": {
             "steps": 12,
             "cfg": 1.0
-        }
+        },
+        "prompt_schema": "ideogram"
     }
 ]

@@ -135,7 +135,6 @@ class LayerData(GradioModel):
 
 class DocData(GradioModel):
     layers: list[LayerData]
-    caption: str | None = None
 
 
 class CanvasData(GradioModel):
@@ -219,13 +218,15 @@ class Canvas(Component):
         buttons: Sequence[Literal["fullscreen"]] = ("fullscreen",),
         fullscreen_tooltip: str = "Go fullscreen (F)",
         exit_fullscreen_tooltip: str = "Exit fullscreen mode (F)",
-        caption_key: str | None = None,
+        result_tooltip: str = "See this result",
+        imported_tooltip: str = "See the imported image",
         placeholder: str | None = None,
         max_zoom_levels: int = 24,
         pan_tooltip: str = "Space+drag: pan",
         label: str | None = None,
         show_label: bool | None = None,
         height: int | str | None = None,
+        blank_size: tuple[int, int] | None = None,
         every: Timer | float | None = None,
         inputs: Component | Sequence[Component] | set[Component] | None = None,
         container: bool = True,
@@ -246,13 +247,15 @@ class Canvas(Component):
             buttons: buttons shown at the top left of the canvas. "fullscreen" toggles fullscreen, as does the F key.
             fullscreen_tooltip: tooltip of the "fullscreen" button, while canvas isn't fullscreen.
             exit_fullscreen_tooltip: tooltip of the "fullscreen" button, while canvas is fullscreen.
-            caption_key: if provided, the text of the base layer image info (e.g. a PNG text chunk) at this key is shown as tooltip of the document thumbnail.
+            result_tooltip: tooltip of the thumbnail of a document from the app, e.g. generated.
+            imported_tooltip: tooltip of the thumbnail of a document whose base layer is imported.
             placeholder: text shown in the canvas while it has no document, e.g. to tell user how to add one.
             max_zoom_levels: how many levels the mouse wheel can zoom the displayed document in, from its size fitting the canvas, which is the smallest. Three levels double the size. 0 disables zoom.
             pan_tooltip: hint at how to pan the zoomed document, shown for a while as user zooms in. Empty to show none.
             label: the label for this component, displayed at the top left of the canvas.
             show_label: if True, will display label.
             height: the height of the canvas, in pixels if a number, or as a CSS size.
+            blank_size: width and height of the blank document a tool may edit, e.g. the image to generate, shown as a checkerboard around the displayed image, fitted in it, while this tool is active.
             every: Continuously calls `value` to recalculate it if `value` is a function (has no effect otherwise). Can provide a Timer whose tick resets `value`, or a float that provides the regular interval for the reset Timer.
             inputs: Components that are used as inputs to calculate `value` if `value` is a function (has no effect otherwise). `value` is recalculated any time the inputs change.
             container: If True, will place the component in a container - providing some extra padding around its border.
@@ -270,11 +273,13 @@ class Canvas(Component):
         self.buttons = list(buttons)
         self.fullscreen_tooltip = fullscreen_tooltip
         self.exit_fullscreen_tooltip = exit_fullscreen_tooltip
-        self.caption_key = caption_key
+        self.result_tooltip = result_tooltip
+        self.imported_tooltip = imported_tooltip
         self.placeholder = placeholder
         self.max_zoom_levels = max_zoom_levels
         self.pan_tooltip = pan_tooltip
         self.height = height
+        self.blank_size = blank_size
 
         super().__init__(
             label=label,
@@ -358,7 +363,6 @@ class Canvas(Component):
                         )
                         for layer in doc.layers
                     ],
-                    caption=self._caption(doc.image),
                 )
                 for doc in value.docs
             ],
@@ -372,13 +376,6 @@ class Canvas(Component):
         )
 
         return FileData(path=str(path), orig_name=Path(path).name)
-
-    def _caption(self, image: Image.Image) -> str | None:
-        if not self.caption_key:
-            return None
-
-        caption = image.info.get(self.caption_key)
-        return caption if isinstance(caption, str) else None
 
     def example_payload(self) -> dict[str, object]:
         return {"docs": [], "index": None}

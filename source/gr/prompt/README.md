@@ -12,18 +12,50 @@ prompt = Prompt(
 )
 ```
 
-Value is the prompt, as a string. The component reads the prompt of a dropped image in the browser, from the uncompressed PNG iTXt chunk ZPix writes with Pillow's `PngInfo.add_itxt("prompt", ...)`. An image lacking it leaves the prompt as is.
+Value is the prompt, as a string. The component reads the prompt of a dropped image from the PNG iTXt chunk ZPix writes with Pillow's `PngInfo.add_itxt("prompt", ...)`. The element whose HTML ID is `drop_elem_id`, if any, takes drops too.
 
-User may drop an image file or a canvas image, which Firefox drops as its URL. Dropping text inserts it as usual.
+A structured prompt has two representations: as fields, the textbox being one of them, or raw, in the textbox. A toggle button switches between them:
 
-Events: `change` (whatever changed the prompt), `input` (user typed or dropped an image).
+- `repr_toggle_label`: tooltip of the toggle button. `None` hides the button.
+- `show_raw_repr`: does the textbox show the value raw?
+
+The app answers the button's `repr_toggle` event, e.g. by swapping the value and `show_raw_repr`.
+
+## Element tools
+
+Given a [Canvas](../canvas/README.md), the prompt hosts tools on it, to draw the elements of an [Ideogram caption](https://github.com/ideogram-oss/ideogram4.6/blob/main/docs/prompting.md#compositional_deconstruction) as boxes: objects, texts, or both, as `bbox_tools` tells.
+
+```python
+prompt = Prompt(canvas=canvas, bbox_tools=["obj", "text"])
+
+
+def store_composition(event: CompositionEvent) -> Composition:
+    return event.composition
+
+
+prompt.composition_edit(store_composition, outputs=composition_state)
+```
+
+While `show_raw_repr` is true, they rather edit the caption in the textbox, and trigger `input`.
+
+## Instruction tools
+
+While `edit_mode` is true, other tools replace them, to draw the changes of an [Ideogram instruction caption](https://github.com/ideogram-oss/ideogram4.6/blob/main/docs/prompting.md#instruction-caption-schema) over `reference_image`. They work the same way, with the `instruction` prop and the `instruction_edit` event. A click on a box of another tool activates it.
+
+The boxes are out of the official schema, yet the model follows them.
+
+## Events
+
+- `change` (whatever changed the prompt), `input` (user changed it).
+- `repr_toggle`: user clicked the toggle button.
+- `composition_edit`, `instruction_edit`: user edited these props on the canvas.
+- `palette_closed`: a prompt recovered closed a color picker.
 
 ## Development
 
 Requires Node.js 24.
 
-- `build.ps1 -Target whl -Component prompt` (at project root) builds the wheel ZPix installs from `wheels` directory. Rebuild after any component change.
-- `npm run check --prefix source\gr\prompt\frontend` checks the frontend with svelte-check, Oxlint and Oxfmt.
-- `npm run format --prefix source\gr\prompt\frontend` formats it with Oxfmt.
+- `build.ps1 -Target whl -Component prompt` (at project root) builds the wheel ZPix installs from `wheels` directory. Rebuild after any component change. It bundles the palette editor of [Palette](../palette/README.md): rebuild it after a palette change too.
+- `npm run check --prefix source\gr\prompt\frontend` checks the frontend. `npm run format`, with the same prefix, formats it.
 
 On Gradio update, pin `svelte` in `frontend/package.json` to the version Gradio's frontend uses, then rebuild the wheel.

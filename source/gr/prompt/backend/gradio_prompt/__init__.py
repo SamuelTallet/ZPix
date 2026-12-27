@@ -1,3 +1,37 @@
-from .prompt import Prompt
+from .prompt import (
+    DEFAULT_ELEMENT_TOOL_LABELS,
+    DEFAULT_INSTRUCTION_LABELS,
+    Composition,
+    CompositionElementTool,
+    CompositionEvent,
+    Element,
+    ElementToolLabels,
+    ElementToolsLabels,
+    ElementType,
+    Instruction,
+    InstructionEntry,
+    InstructionEvent,
+    InstructionLabels,
+    InstructionTool,
+    InstructionToolName,
+    Prompt,
+)
 
-__all__ = ["Prompt"]
+__all__ = [
+    "DEFAULT_ELEMENT_TOOL_LABELS",
+    "DEFAULT_INSTRUCTION_LABELS",
+    "Composition",
+    "CompositionElementTool",
+    "CompositionEvent",
+    "Element",
+    "ElementToolLabels",
+    "ElementToolsLabels",
+    "ElementType",
+    "Instruction",
+    "InstructionEntry",
+    "InstructionEvent",
+    "InstructionLabels",
+    "InstructionTool",
+    "InstructionToolName",
+    "Prompt",
+]
