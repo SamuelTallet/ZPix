@@ -277,10 +277,10 @@ def _show_prompt_repr(
     # As fields, the prompt is the high-level instruction or description of the
     # caption.
     if shows_fields and edits_refs:
-        label = t("Prompt")
-        placeholder = t("Use the canvas tools for precise edits...")
+        label = t("Global Instruction")
+        placeholder = t("Use the canvas tools for targeted edits...")
     elif shows_fields:
-        label = t("Description")
+        label = t("Global Description")
         placeholder = t("Sum up the image in one or two sentences...")
     else:
         label = t("Prompt")
