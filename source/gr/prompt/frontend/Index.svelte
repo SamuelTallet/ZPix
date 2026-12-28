@@ -6,6 +6,7 @@
   import { autosize } from "./autosize";
   import BboxOverlay from "./BboxOverlay.svelte";
   import BracesIcon from "./icons/BracesIcon.svelte";
+  import ClearIcon from "./icons/ClearIcon.svelte";
   import { find_host, type CanvasHost } from "./canvas_host";
   import {
     BBOX_SCALE,
@@ -275,14 +276,23 @@
   </div>
 
   <!-- At the top right, as the buttons of Gradio's Textbox. Out of the label,
-	which would forward its clicks to the button. -->
-  {#if gradio.props.repr_toggle_label != null}
+	which would forward its clicks to a button. -->
+  {#if gradio.props.repr_toggle_label != null || gradio.props.clear_label != null}
     <IconButtonWrapper>
-      <IconButton
-        Icon={gradio.props.show_raw_repr ? SlidersIcon : BracesIcon}
-        label={gradio.props.repr_toggle_label}
-        onclick={() => gradio.dispatch("repr_toggle")}
-      />
+      {#if gradio.props.repr_toggle_label != null}
+        <IconButton
+          Icon={gradio.props.show_raw_repr ? SlidersIcon : BracesIcon}
+          label={gradio.props.repr_toggle_label}
+          onclick={() => gradio.dispatch("repr_toggle")}
+        />
+      {/if}
+      {#if gradio.props.clear_label != null}
+        <IconButton
+          Icon={ClearIcon}
+          label={gradio.props.clear_label}
+          onclick={() => gradio.dispatch("clear")}
+        />
+      {/if}
     </IconButtonWrapper>
   {/if}
 </Block>

@@ -21,6 +21,8 @@ A structured prompt has two representations: as fields, the textbox being one of
 
 The app answers the button's `repr_toggle` event, e.g. by swapping the value and `show_raw_repr`.
 
+Another button clears the prompt. `clear_label` is its tooltip, `None` hiding it. The app answers its `clear` event, as it knows what to clear along with the value, e.g. the composition or the instruction.
+
 ## Element tools
 
 Given a [Canvas](../canvas/README.md), the prompt hosts tools on it, to draw the elements of an [Ideogram caption](https://github.com/ideogram-oss/ideogram4.6/blob/main/docs/prompting.md#compositional_deconstruction) as boxes: objects, texts, or both, as `bbox_tools` tells.
@@ -48,6 +50,7 @@ The boxes are out of the official schema, yet the model follows them.
 
 - `change` (whatever changed the prompt), `input` (user changed it).
 - `repr_toggle`: user clicked the toggle button.
+- `clear`: user clicked the clear button.
 - `composition_edit`, `instruction_edit`: user edited these props on the canvas.
 - `palette_closed`: a prompt recovered closed a color picker.
 

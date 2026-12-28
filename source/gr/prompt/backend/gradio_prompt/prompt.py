@@ -307,6 +307,7 @@ class Prompt(Component):
     EVENTS = [  # noqa: RUF012 (Gradio API)
         Events.change,
         Events.input,
+        Events.clear,
         "repr_toggle",
         "composition_edit",
         "instruction_edit",
@@ -325,6 +326,7 @@ class Prompt(Component):
         drop_elem_id: str | None = None,
         repr_toggle_label: str | None = None,
         show_raw_repr: bool = False,
+        clear_label: str | None = None,
         bbox_tools: Sequence[ElementType] = (),
         edit_mode: bool = False,
         composition: Composition | None = None,
@@ -345,6 +347,7 @@ class Prompt(Component):
             drop_elem_id: HTML ID of an element out of the prompt taking its drops too, with the same tooltip, e.g. a column of the fields the app fills from the prompt.
             repr_toggle_label: tooltip of the button switching between the prompt shown as fields and its value raw, which triggers the `repr_toggle` event. None hides the button.
             show_raw_repr: does the textbox show the value raw? Otherwise, while the toggle button is shown, it shows one field among others.
+            clear_label: tooltip of the button clearing the prompt, which only triggers the `clear` event: the app tells what goes. None hides the button.
             bbox_tools: element types whose tool shows in the canvas toolbar. None in edit mode: an instruction has no composition.
             edit_mode: is the prompt an Ideogram instruction, which describes an edit of reference images? If so, the instruction tools show in the canvas toolbar.
             composition: composition the element tools edit while the textbox doesn't show the value raw. Raw, they edit the one of the caption in the textbox.
@@ -367,6 +370,7 @@ class Prompt(Component):
         self.drop_elem_id = drop_elem_id
         self.repr_toggle_label = repr_toggle_label
         self.show_raw_repr = show_raw_repr
+        self.clear_label = clear_label
         self.bbox_tools = bbox_tools
         self.edit_mode = edit_mode
         self.composition = composition

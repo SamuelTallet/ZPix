@@ -55,6 +55,7 @@ from source.py.ideogram.prompt.generation import (
 )
 from source.py.ideogram.prompt.representations import (
     check_prompt_input,
+    clear_prompt,
     last_accepted_prompt,
     reuse_prompt,
     show_prompt_repr,
@@ -490,6 +491,7 @@ if __name__ == "__main__":
                         placeholder=t("Describe the image..."),
                         drop_tooltip=t("Drag an image here to recover its prompt"),
                         drop_elem_id="style-fields",
+                        clear_label=t("Clear the prompt"),
                         canvas=canvas,
                         element_tool_labels={
                             "obj_tool": {
@@ -818,6 +820,20 @@ if __name__ == "__main__":
                     lambda m: show_rand_example(m, t),
                     inputs=medium,
                     outputs=[aesthetics, lighting, photo_or_art],
+                    show_progress="hidden",
+                )
+
+                prompt.clear(
+                    clear_prompt,
+                    inputs=[
+                        model,
+                        show_raw_repr,
+                        prompt,
+                        trigger_words,
+                        prompt_slot,
+                        prompt_state,
+                    ],
+                    outputs=[prompt, *caption_field_outputs],
                     show_progress="hidden",
                 )
 

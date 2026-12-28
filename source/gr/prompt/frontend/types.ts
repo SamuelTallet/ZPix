@@ -48,6 +48,7 @@ export interface PromptProps {
   drop_elem_id: string | null;
   repr_toggle_label: string | null;
   show_raw_repr: boolean;
+  clear_label: string | null;
   /** Element types whose tool shows in the canvas toolbar. */
   bbox_tools: ElementType[];
   /** Whether the prompt is an instruction, which describes an edit of reference images. */
@@ -68,6 +69,7 @@ export interface PromptProps {
 export interface PromptEvents {
   change: never;
   input: never;
+  clear: never;
   repr_toggle: never;
   composition_edit: Composition;
   instruction_edit: Instruction;

@@ -20,7 +20,7 @@ from source.py.ideogram.prompt.generation import (
     validate_raw_prompt,
 )
 from source.py.ideogram.prompt.reported_issues import ReportedIssues
-from source.py.ideogram.prompt.schema import EMPTY_INSTRUCTION
+from source.py.ideogram.prompt.schema import EMPTY_COMPOSITION, EMPTY_INSTRUCTION
 from source.py.ideogram.prompt.schema_check import (
     check_caption,
     check_instruction_caption,
@@ -278,13 +278,16 @@ def _show_prompt_repr(
     # caption.
     if shows_fields and edits_refs:
         label = t("Global Instruction")
-        placeholder = t("Use the canvas tools for targeted edits...")
+        placeholder = t("Prefer canvas tools for targeted edits...")
+        clear_label = t("Clear this instruction and those on the canvas")
     elif shows_fields:
         label = t("Global Description")
         placeholder = t("Sum up the image in one or two sentences...")
+        clear_label = t("Clear the prompt fields and the boxes on the canvas")
     else:
         label = t("Prompt")
         placeholder = raw_placeholder
+        clear_label = t("Clear the prompt")
 
     return (
         # Not a `gr.update`, which would ignore the None hiding the toggle button.
@@ -292,6 +295,7 @@ def _show_prompt_repr(
             **props,
             repr_toggle_label=toggle,
             show_raw_repr=show_raw_repr,
+            clear_label=clear_label,
             label=label,
             placeholder=placeholder,
             bbox_tools=["obj", "text"] if draws_bboxes else [],
@@ -496,3 +500,46 @@ def toggle_prompt_repr(
     )
 
     return True, prompt_update, column_update, *SKIP_CAPTION_FIELDS, slot, []
+
+
+def clear_prompt(
+    model: ImageModel,
+    show_raw_repr: bool,
+    prompt_value: str,
+    trigger_words: list[str | None],
+    slot: PromptSlot,
+    prompt_state: PromptState,
+) -> tuple:
+    """Clear the prompt, but the trigger word of the loaded LoRA if it's there. As
+    fields, clear the others too, and what user drew on the canvas, even elements or
+    entries without a box, which they can't see.
+
+    Args:
+        model: Loaded image model.
+        show_raw_repr: Does the prompt show its value raw?
+        prompt_value: Value of the prompt.
+        trigger_words: List of [previous, current] trigger words.
+        slot: Slot of the prompt.
+        prompt_state: Prompts by schema, then mode.
+
+    Returns:
+        Tuple of (prompt update, `_fields_from_caption` but prompt update).
+    """
+    _, trigger_word = trigger_words
+    keeps_trigger_word = trigger_word and trigger_word in prompt_value
+    props = PromptProps(value=f"{trigger_word} " if keeps_trigger_word else "")
+
+    image_fields = SKIP_IMAGE_FIELDS
+
+    if shows_multi_field_repr(model, show_raw_repr):
+        if slot == IDEOGRAM_I2I:
+            props["instruction"] = EMPTY_INSTRUCTION
+            content = PromptContent(edit_instructions=EMPTY_INSTRUCTION)
+        else:
+            image_fields = (*fields_from_style({}), EMPTY_COMPOSITION["background"])
+            props["composition"] = EMPTY_COMPOSITION
+            content = PromptContent(style={}, composition=EMPTY_COMPOSITION)
+
+        prompt_state = store_prompt(prompt_state, slot, content)
+
+    return Prompt(**props), *image_fields, prompt_state
