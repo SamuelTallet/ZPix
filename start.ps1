@@ -33,16 +33,18 @@ try {
 
     Write-Debug "Well detected $($gpus.Count) GPUs:"
     foreach ($gpu in $gpus) {
-        Write-Debug "- $($gpu.Name) ($($gpu.Memory / 1GB)GB)"
+        Write-Debug "- $($gpu.Name)"
     }
-    $gpu = $gpus | Sort-Object Memory -Descending | Select-Object -First 1
+    # NVIDIA first, then Intel Arc cards, then AMD, then integrated Intel GPUs.
+    $gpu = $gpus |
+        Sort-Object { $_.Vendor -ne "NVIDIA" }, { $_.Integrated -eq $true }, { $_.Vendor -ne "Intel" } |
+        Select-Object -First 1
     Write-Host "$($gpu.Name) selected."
 }
 catch {
     Write-Warning "GPU detection failed, venv may not be optimized."
     $gpu = [Gpu]@{
         Name   = "None"
-        Memory = 0
         Vendor = "Unknown"
     }
 }
