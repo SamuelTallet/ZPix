@@ -94,11 +94,12 @@ get_locale() {
     echo "$locale"
 }
 
-# Prints the vendors of the GPUs found on this computer.
+# Prints the vendor of the GPU to set up: "NVIDIA", "AMD" or "INTEL".
+# Prints nothing if no known vendor is found.
 #
-detect_gpus() {
+detect_gpu_vendor() {
     local device_class vendor_file
-    local nvidia=false amd=false intel=false
+    local nvidia=false arc=false amd=false intel=false
 
     for vendor_file in /sys/bus/pci/devices/*/vendor; do
         [ -r "$vendor_file" ] || continue
@@ -114,17 +115,22 @@ detect_gpus() {
         case "$(cat "$vendor_file")" in
             0x10de) nvidia=true ;;
             0x1002) amd=true ;;
-            0x8086) intel=true ;;
+            0x8086)
+                # Integrated Intel GPUs are on PCI bus 0, unlike Arc cards.
+                case "$vendor_file" in
+                    *:00:*) intel=true ;;
+                    *) arc=true ;;
+                esac
+                ;;
         esac
     done
 
-    # A laptop pairing an integrated GPU with a discrete one reports both.
-    local vendors=""
-    if $nvidia; then vendors="$vendors NVIDIA"; fi
-    if $amd; then vendors="$vendors AMD"; fi
-    if $intel; then vendors="$vendors INTEL"; fi
-
-    echo "${vendors# }"
+    # NVIDIA first, then Intel Arc cards, then AMD, then integrated Intel GPUs.
+    if $nvidia; then echo "NVIDIA"
+    elif $arc; then echo "INTEL"
+    elif $amd; then echo "AMD"
+    elif $intel; then echo "INTEL"
+    fi
 }
 
 # Path to uv executable.
@@ -160,16 +166,16 @@ echo "Installing dependencies in $VIRTUAL_ENV..."
 "$uv_exe" pip install "numpy==2.5.1"
 
 # GPU detection only matters on Linux, where vendor may vary.
-gpu_vendors=""
+gpu_vendor=""
 if [ "$os" = "Linux" ]; then
-    gpu_vendors=$(detect_gpus)
-    echo "GPU vendor(s) detected: ${gpu_vendors:-none}"
+    gpu_vendor=$(detect_gpu_vendor)
+    echo "GPU vendor selected: ${gpu_vendor:-none}"
 fi
 
 # About packages: on Linux, Triton comes along as a dependency of PyTorch.
-case "$gpu_vendors" in
+case "$gpu_vendor" in
 
-    *NVIDIA*)
+    NVIDIA)
         # uv selects the PyTorch backend matching the installed CUDA driver.
         "$uv_exe" pip install "torch==2.13.0" --torch-backend=auto
         "$uv_exe" pip install "torchvision==0.28.0" --torch-backend=auto
@@ -195,7 +201,7 @@ case "$gpu_vendors" in
         fi
         ;;
 
-    *AMD*)
+    AMD)
         rocm_index=https://stable.repo.amd.com/rocm/whl-next/
         # AMD hasn't shipped ROCm 10.0.0 wheels for ARM yet, so a failure is expected on this combo.
 
@@ -206,7 +212,7 @@ case "$gpu_vendors" in
         ;;
 
     *)
-        # Apple or unknown vendor on Linux.
+        # Apple, or Intel and unknown vendors on Linux.
         "$uv_exe" pip install "torch==2.13.0" --torch-backend=auto
         "$uv_exe" pip install "torchvision==0.28.0" --torch-backend=auto
         ;;
