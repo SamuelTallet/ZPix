@@ -147,6 +147,8 @@
     "Unload LoRA": "Décharger le LoRA",
     "Aspect Ratio": "Format",
     "Aspect ratio adapted to the reference image.": "Format adapté à l'image de référence.",
+    "Downloading the {name} segmentation model...": "Téléchargement du modèle de segmentation {name}...",
+    "Can't download {name}.": "Impossible de télécharger {name}.",
     "Resolution": "Résolution",
     "Generate Image": "Générer l'image",
     "Seed": "Graine",

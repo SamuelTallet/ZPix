@@ -25,6 +25,8 @@ from source.py.ideogram.prompt.caption import map_description
 from source.py.ideogram.prompt.edit_boxes import get_edit_boxes
 from source.py.image_model import ImageModel
 from source.py.image_pipe import ImagePipeline, call_pipe
+from source.py.image_segmentation import download_model as download_segmentation_model
+from source.py.image_segmentation import find_subject
 from source.py.output_image import OutputImage
 from source.py.ref_images import has_ref_images, normalize_ref_image
 from source.py.regional_edits import (
@@ -143,6 +145,7 @@ def generate(
 
     if (
         ref_images
+        and has_ref_images(reference_images)
         and model.prompt_schema == "ideogram"
         and suits_output(ref_images[0], (width, height))
     ):
@@ -152,7 +155,12 @@ def generate(
         user_prompt = map_description(
             prompt, lambda d: d.strip().removeprefix(trigger_word).lstrip()
         )
-        edit_boxes = get_edit_boxes(user_prompt)
+
+        def find_ref_subject(bbox: list[int]) -> list[int]:
+            download_segmentation_model(t)
+            return find_subject(reference_images["files"][0], bbox)
+
+        edit_boxes = get_edit_boxes(user_prompt, find_ref_subject)
 
     if edit_boxes:
         # Ideogram redraws the reference image at its own size, floored to whole

@@ -1,11 +1,11 @@
 """Prompt Gradio custom component."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal, NotRequired, Self, TypedDict
 
 from gradio.blocks import Block
-from gradio.components.base import Component
+from gradio.components.base import Component, server
 from gradio.context import Context
 from gradio.data_classes import GradioRootModel
 from gradio.events import EventData, Events
@@ -311,6 +311,7 @@ class Prompt(Component):
         "repr_toggle",
         "composition_edit",
         "instruction_edit",
+        "subject_search",
         "palette_closed",
     ]
 
@@ -334,6 +335,7 @@ class Prompt(Component):
         element_tool_labels: ElementToolsLabels = DEFAULT_ELEMENT_TOOL_LABELS,
         instruction: Instruction | None = None,
         reference_image: str | Path | None = None,
+        subject_finder: Callable[[str, list[int]], list[int]] | None = None,
         instruction_labels: InstructionLabels = DEFAULT_INSTRUCTION_LABELS,
         elem_id: str | None = None,
         render: bool = True,
@@ -355,6 +357,7 @@ class Prompt(Component):
             element_tool_labels: labels of the element tools and editor.
             instruction: instruction lists the instruction tools edit while the textbox, which holds the high-level instruction, doesn't show the value raw. Raw, they edit those of the caption in the textbox.
             reference_image: path of the first reference image, which the canvas shows while an instruction tool is active, stretched to the size of the image to generate.
+            subject_finder: finds the subject a box frames, given the path of the reference image and the box, for the preview of a move to zoom on it. Returns a box. None previews all the box frames.
             instruction_labels: labels of the instruction tools and entry editor.
             elem_id: An optional string that is assigned as the id of this component in the HTML DOM.
             render: If False, component will not be rendered in the Blocks context. Gradio passes False to rebuild the component on a `gr.update`.
@@ -377,6 +380,7 @@ class Prompt(Component):
         self.element_tool_labels = element_tool_labels
         self.instruction = instruction
         self.instruction_labels = instruction_labels
+        self._subject_finder = subject_finder
 
         # Tools of the canvas, which the frontend finds by its ID.
         self._canvas = canvas
@@ -416,6 +420,14 @@ class Prompt(Component):
             tool.name: tool._id for group in self.instruction_tools for tool in group
         }
         return config
+
+    @server
+    def find_subject(self, bbox: list[int]) -> list[int]:
+        """Find the subject a box frames in the reference image."""
+        if not self.reference_image or not self._subject_finder:
+            return bbox
+
+        return self._subject_finder(self.reference_image["path"], bbox)
 
     def preprocess(self, payload: PromptData | None) -> str:
         """

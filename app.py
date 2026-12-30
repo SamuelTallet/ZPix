@@ -71,6 +71,8 @@ from source.py.image_discard import discard_image
 from source.py.image_gen import generate
 from source.py.image_models import fetch_model, find_model, get_models
 from source.py.image_pipe import ImagePipeline
+from source.py.image_segmentation import download_model as download_segmentation_model
+from source.py.image_segmentation import find_subject
 from source.py.lora_models import (
     extract_lora_name,
     select_lora_file,
@@ -493,6 +495,7 @@ if __name__ == "__main__":
                         drop_elem_id="style-fields",
                         clear_label=t("Clear the prompt"),
                         canvas=canvas,
+                        subject_finder=find_subject,
                         element_tool_labels={
                             "obj_tool": {
                                 "enable": t("Enable object boxes"),
@@ -714,6 +717,13 @@ if __name__ == "__main__":
                     inputs=prompt_state,
                     outputs=prompt_state,
                     trigger_mode="always_last",
+                    show_progress="hidden",
+                )
+
+                # Once at a time: searches made during the download don't repeat its toast.
+                prompt.subject_search(
+                    lambda: download_segmentation_model(t),
+                    trigger_mode="once",
                     show_progress="hidden",
                 )
 

@@ -1,4 +1,5 @@
 import type { Snippet } from "svelte";
+import type { SvelteMap } from "svelte/reactivity";
 import type { Bbox, Composition, Element, ElementType } from "./composition";
 import type { Instruction, InstructionToolName } from "./instruction";
 
@@ -73,6 +74,7 @@ export interface PromptEvents {
   repr_toggle: never;
   composition_edit: Composition;
   instruction_edit: Instruction;
+  subject_search: never;
   palette_closed: never;
 }
 
@@ -117,6 +119,10 @@ export interface InstructionOverlayProps {
   /** Activate another tool. */
   onswitch: (tool: InstructionToolName) => void;
   reference_image: ServedFile | null;
+  /** Subjects found in the boxes moves start from, by image and box. Reactive. */
+  subjects: SvelteMap<string, Bbox>;
+  /** Find the subject a box frames in the reference image. */
+  find_subject: (bbox: Bbox) => Promise<Bbox>;
   labels: InstructionLabels;
   /** Canvas area: a press in it out of the overlay unselects. */
   area: HTMLElement;
@@ -131,6 +137,8 @@ export interface Box {
   caption: string;
   /** Where what moves to it comes from. */
   start?: Bbox;
+  /** Subject `start` frames, once found: the preview zooms on it. */
+  subject?: Bbox;
 }
 
 /** Which box of a move: where it starts or ends. Any other box is an end. */

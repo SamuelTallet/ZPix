@@ -46,12 +46,15 @@ While `edit_mode` is true, other tools replace them, to draw the changes of an [
 
 The boxes are out of the official schema, yet the model follows them.
 
+What moves fills the box it goes to, whatever room the box it comes from leaves around it. So its preview zooms on the subject, which `subject_finder` finds. The boxes stay as drawn.
+
 ## Events
 
 - `change` (whatever changed the prompt), `input` (user changed it).
 - `repr_toggle`: user clicked the toggle button.
 - `clear`: user clicked the clear button.
 - `composition_edit`, `instruction_edit`: user edited these props on the canvas.
+- `subject_search`: `subject_finder` is called, to preview a move, wherever its box comes from.
 - `palette_closed`: a prompt recovered closed a color picker.
 
 ## Development

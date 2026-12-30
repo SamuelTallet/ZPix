@@ -82,10 +82,10 @@
   const selected_box = $derived(shown_boxes.find((box) => box.index === selected));
 
   function as_dragged(box: Box): Box {
-    if (gesture?.index !== box.index) return box;
+    if (gesture?.index !== box.index || !gesture.moved) return box;
 
     const { part, bbox } = gesture;
-    return part === "start" ? { ...box, start: bbox } : { ...box, bbox };
+    return part === "start" ? { ...box, start: bbox, subject: undefined } : { ...box, bbox };
   }
 
   /** Does the caption of a box go inside it, if only as the image has no room above? */
@@ -348,12 +348,18 @@
     {/each}
   {/snippet}
 
-  <!-- What moves to a box, if anything. -->
-  {#snippet moved_preview(start: Bbox | undefined)}
-    {#if moved_image && start && has_area(start)}
+  {#snippet caption_in(text: string, bbox: Bbox)}
+    {#if text}
+      <span class="caption" class:inside={caption_inside(bbox)}>{text}</span>
+    {/if}
+  {/snippet}
+
+  <!-- What moves to a box, if anything, once user moves or resizes it. -->
+  {#snippet moved_preview({ bbox, start, subject = start }: Box)}
+    {#if moved_image && subject && `${bbox}` !== `${start}` && has_area(subject)}
       <div
         class="preview"
-        style:background="url({JSON.stringify(moved_image.url)}) {preview(start)} white"
+        style:background="url({JSON.stringify(moved_image.url)}) {preview(subject)} white"
       ></div>
     {/if}
   {/snippet}
@@ -362,7 +368,8 @@
 		Under the boxes edited. Those which ignore clicks have no caption, not to
 		clutter the image next to the ones edited.
 	-->
-  {#each stacked_ghosts as { index, bbox, caption, start } (index)}
+  {#each stacked_ghosts as box (box.index)}
+    {@const { index, bbox, caption } = box}
     <div
       class="box ghost"
       class:faint={!onswitch}
@@ -371,7 +378,7 @@
       title={edit_tooltip}
       onpointerdown={(event) => press(event, "se", null, "end", index)}
     >
-      {@render moved_preview(start)}
+      {@render moved_preview(box)}
       {#if caption && onswitch}
         <span class="caption inside">{caption}</span>
       {/if}
@@ -393,6 +400,7 @@
         title={editing && box.index === selected ? "" : edit_tooltip}
         onpointerdown={(event) => press(event, "move", box, "start")}
       >
+        {@render caption_in(box.caption, box.start)}
         {@render handles(box, "start")}
       </div>
     {/if}
@@ -404,9 +412,10 @@
       title={editing && box.index === selected ? "" : edit_tooltip}
       onpointerdown={(event) => press(event, "move", box)}
     >
-      {@render moved_preview(box.start)}
-      {#if box.caption}
-        <span class="caption" class:inside={caption_inside(box.bbox)}>{box.caption}</span>
+      {@render moved_preview(box)}
+      <!-- The one of a move is on what it describes, where it starts. -->
+      {#if !box.start}
+        {@render caption_in(box.caption, box.bbox)}
       {/if}
       {@render handles(box, "end")}
     </div>

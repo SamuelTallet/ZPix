@@ -3,6 +3,7 @@
   import { Gradio } from "@gradio/utils";
   import { close_picker } from "gradio_palette/close_picker.ts";
   import { onDestroy, onMount, tick, type Component } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
   import { autosize } from "./autosize";
   import BboxOverlay from "./BboxOverlay.svelte";
   import BracesIcon from "./icons/BracesIcon.svelte";
@@ -196,6 +197,15 @@
     gradio.dispatch("instruction_edit", instruction);
   }
 
+  /** Kept here, as the overlay goes with its tool: its previews show at once when user comes back. */
+  const subjects = new SvelteMap<string, Bbox>();
+
+  /** Find the subject a box frames, telling the app: it may have a model to download first. */
+  function find_subject(bbox: Bbox): Promise<Bbox> {
+    gradio.dispatch("subject_search");
+    return gradio.shared.server.find_subject(bbox);
+  }
+
   function select_tool(tool: ToolName | null): void {
     if (host) host.tool = tool && tool_ids[tool];
   }
@@ -327,6 +337,8 @@
       tool={instruction_tool}
       onswitch={select_tool}
       reference_image={gradio.props.reference_image}
+      {subjects}
+      {find_subject}
       labels={gradio.props.instruction_labels}
       area={host.area}
       {view}

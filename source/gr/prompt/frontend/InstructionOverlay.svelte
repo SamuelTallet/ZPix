@@ -26,6 +26,8 @@
     tool,
     onswitch,
     reference_image,
+    subjects,
+    find_subject,
     labels,
     area,
     view,
@@ -39,12 +41,31 @@
     entries.flatMap(({ entry }, index) => {
       const bbox = box_of(entry);
       const start = start_of(entry) ?? undefined;
-      return bbox ? [{ index, bbox, caption: as_text(entry.desc), start }] : [];
+      const subject = start && subjects.get(subject_key(start));
+      return bbox ? [{ index, bbox, caption: as_text(entry.desc), start, subject }] : [];
     }),
   );
 
   /** Boxes of the other tools: shown, for user to see all they ask, not edited until clicked. */
   const ghosts = $derived(boxes.filter((box) => !is_edited(box)));
+
+  // Until its subject is found, a move previews all its box frames.
+  $effect(() => {
+    for (const { start } of boxes) {
+      if (!start) continue;
+
+      const key = subject_key(start);
+      if (subjects.has(key)) continue;
+
+      subjects.set(key, start);
+      find_subject(start).then((subject) => subjects.set(key, subject));
+    }
+  });
+
+  /** A box frames something else in another image. */
+  function subject_key(start: Bbox): string {
+    return `${reference_image?.url} ${start}`;
+  }
 
   /** Does the active tool edit a box? Its own, or one of no tool. */
   function is_edited({ index }: Box): boolean {
