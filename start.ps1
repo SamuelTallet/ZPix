@@ -39,7 +39,14 @@ try {
     $gpu = $gpus |
         Sort-Object { $_.Vendor -ne "NVIDIA" }, { $_.Integrated -eq $true }, { $_.Vendor -ne "Intel" } |
         Select-Object -First 1
-    Write-Host "$($gpu.Name) selected."
+
+    # Naming one AMD GPU would be ambiguous here: is it the integrated or the discrete one?
+    if ($gpu.Vendor -eq "AMD" -and @($gpus | Where-Object Vendor -eq "AMD").Count -gt 1) {
+        Write-Host "AMD GPU selected."
+    }
+    else {
+        Write-Host "$($gpu.Name) selected."
+    }
 }
 catch {
     Write-Warning "GPU detection failed, venv may not be optimized."
