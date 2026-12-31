@@ -148,6 +148,8 @@ Quantized models:
 - [ideogram_4_6_dev_sdnq_dynamic_4bit](https://huggingface.co/OzzyGT/ideogram_4_6_dev_sdnq_dynamic_4bit) by OzzyGT
 - [ideogram_4_6_dev_sdnq_dynamic_8bit](https://huggingface.co/OzzyGT/ideogram_4_6_dev_sdnq_dynamic_8bit) by OzzyGT
 
+Segmentation model: [sam2.1-hiera-small](https://huggingface.co/facebook/sam2.1-hiera-small) by Meta
+
 Python packages:
 - [Torch](https://pytorch.org/)
 - [Triton Windows](https://pypi.org/project/triton-windows/)
