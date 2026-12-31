@@ -82,6 +82,16 @@ Tools available: Lasso, Polygonal Lasso, Rectangle, Ellipse.
 - Enhance patch quality with the bundled hi-res fix (1.5x, 2x).
 - Pixels outside your selection stay untouched.
 
+### Ideogram controls
+
+- Set aesthetics, lighting, medium, art style (or photo settings), a global palette of up to 16 colors, and background.
+- Draw bounding boxes on the canvas to place objects and texts, then give each one a description and up to 5 colors.
+- Edit a reference image with bounding boxes:
+  - Add, modify or remove objects, characters and texts.
+  - Move objects and characters.
+
+<img src="https://raw.githubusercontent.com/SamuelTallet/ZPix/refs/heads/main/docs/screens/ZPix-v1.1.4-Ideogram-T2I.webp">
+
 ### Prompt history
 
 - Drop an image made by ZPix in the prompt textarea to retrieve its prompt.<br>
